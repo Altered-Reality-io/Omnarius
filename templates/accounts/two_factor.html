@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Two-factor sign-in · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>Two-factor sign-in</h1><span class="sub">{% if on %}on{% else %}off{% endif %}</span>
+    <div class="spacer"></div><a class="btn ghost" href="{% url 'settings' %}">Back to My settings</a></div>
+  {% if error %}<div class="card err" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+  {% if duo %}<div class="card form-card two-factor" style="margin-bottom:14px"><p>You sign in with <b>Duo</b>. An
+    authenticator app set up here is a backup for when Duo can't be reached, and gives you recovery codes.</p></div>{% endif %}
+  {% if on %}
+  <div class="card form-card two-factor">
+    <p>On since {{ since|date:"M j, Y" }}. After your password you're asked for the code from your authenticator app.
+      <b>{{ left }}</b> recovery code{{ left|pluralize }} left.</p>
+    <form method="post" class="two-factor-row">{% csrf_token %}
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from the app" required maxlength="16" aria-label="Code from the app">
+      <button class="btn" name="action" value="codes">New recovery codes</button>
+      {% if not required %}<button class="btn ghost" name="action" value="off" data-confirm="Turn two-factor sign-in off?">Turn off</button>{% endif %}
+    </form>
+    {% if required %}<p class="faint small">Required for you, so it can't be turned off. New phone? Ask an admin to reset it, then set it up again.</p>{% endif %}
+  </div>
+  {% else %}
+  <div class="card form-card two-factor">
+    {% if required %}<p class="warn-text"><b>Required for your account.</b> Set it up to carry on.</p>{% endif %}
+    <ol class="two-factor-steps">
+      <li>Open an authenticator app on your phone: Duo Mobile, Microsoft or Google Authenticator, Bitwarden, 1Password...</li>
+      <li>Add an account and scan this code.
+        <div class="two-factor-qr">{% if qr %}{{ qr }}{% endif %}</div>
+        <p class="faint small" style="margin-bottom:4px">Can't scan, or using a desktop app? Enter this key (time-based):</p>
+        <div class="two-factor-key"><b class="mono">{{ secret }}</b>
+          <button type="button" class="btn" data-copy-text="{{ secret_raw }}">Copy</button></div></li>
+      <li>Type the 6-digit code it shows:
+        <form method="post" class="two-factor-row">{% csrf_token %}
+          <input name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required maxlength="16" aria-label="Code from the app">
+          <button class="btn primary" name="action" value="confirm">Turn on</button>
+        </form></li>
+    </ol>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

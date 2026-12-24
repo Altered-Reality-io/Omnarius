@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}My settings · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>My settings</h1><span class="sub">{{ user.email|default:user.username }}</span></div>
+  <form class="card form-card settings" method="post">
+    {% csrf_token %}
+    <div class="section-title" style="margin-top:0">Profile</div>
+    <div class="settings-grid">
+      <div class="form-row"><label class="field" for="id_display_name">Display name</label>
+        <input name="display_name" id="id_display_name" value="{{ user.display_name }}" placeholder="{{ user.get_full_name|default:user.username }}"></div>
+      <div class="form-row"><label class="field" for="id_first_name">First name</label>
+        <input name="first_name" id="id_first_name" value="{{ user.first_name }}"></div>
+      <div class="form-row"><label class="field" for="id_last_name">Last name</label>
+        <input name="last_name" id="id_last_name" value="{{ user.last_name }}"></div>
+      <div class="form-row"><label class="field" for="id_office_phone">Office phone</label>
+        <input name="office_phone" id="id_office_phone" value="{{ user.office_phone }}"></div>
+      <div class="form-row"><label class="field" for="id_cell_phone">Cell phone</label>
+        <input name="cell_phone" id="id_cell_phone" value="{{ user.cell_phone }}"></div>
+    </div>
+
+    <div class="section-title" id="signature">Email signature</div>
+    <div class="settings-grid">
+      <div class="form-row"><label class="field" for="id_signature">Under every reply you email from the helpdesk</label>
+        <textarea name="signature" id="id_signature" rows="5" placeholder="Thanks,&#10;{{ user.first_name|default:user }}">{{ user.email_signature }}</textarea>
+        <p class="faint small" style="margin:6px 0 0">Plain text, line breaks kept. Empty = “Thanks,” and your first name.</p></div>
+      <div class="form-row"><label class="field">Your replies end with</label><div class="signature-preview">{{ preview|safe }}</div></div>
+    </div>
+
+    <div class="section-title">Sign-in and look</div>
+    <div class="settings-links">
+      <a class="btn" href="{% url 'password_change' %}"><svg class="i"><use href="#i-key"/></svg>Change password</a>
+      <a class="btn" href="{% url 'two_factor' %}"><svg class="i"><use href="#i-lock"/></svg>Two-factor sign-in: {% if two_factor_on %}on{% else %}off{% endif %}</a>
+      <button type="button" class="btn" data-theme-toggle><svg class="i"><use href="#i-moon"/></svg>Toggle light / dark</button>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;margin-top:20px"><button class="btn primary">Save</button></div>
+  </form>
+</div>
+{% endblock %}

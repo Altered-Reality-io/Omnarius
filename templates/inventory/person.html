@@ -1,0 +1,69 @@
+{% extends "base.html" %}{% load helpdesk humanize %}
+{% block title %}{{ who }} · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs"><a href="{% url 'people' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> People</a></div>
+  <div class="page-head" style="margin-bottom:22px">
+    <span class="av lg" style="--h:{{ who|hue }}">{{ who|initials }}</span>
+    <div>
+      <h1 style="font-size:22px">{{ who }}</h1>
+      <div class="t-meta" style="margin-top:4px">
+        {% if who.title %}<span>{{ who.title }}</span>{% endif %}
+        {% if who.department %}{% if who.title %}<span class="dot"></span>{% endif %}<span>{{ who.department }}</span>{% endif %}
+        {% if who.email %}{% if who.title or who.department %}<span class="dot"></span>{% endif %}<span>{{ who.email }}</span>{% endif %}
+        {% if who.office_phone or who.cell_phone %}<span class="dot"></span><span>{{ who.office_phone|default:who.cell_phone }}</span>{% endif %}
+        {% if not who.is_active %}<span class="dot"></span><span class="pill closed">Disabled</span>{% endif %}
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <a class="btn" href="{% url 'ticket_new' %}?requester={{ who.email|urlencode }}"><svg class="i"><use href="#i-plus"/></svg>New ticket</a>
+  </div>
+
+  <div class="section">
+    <h2>Equipment <span class="faint">grouped by computer</span></h2>
+    {% for pc, items in sets %}
+    <div class="card kit">
+      <a class="kit-head" href="{% url 'device' pc.pk %}"><span class="devicon"><svg class="i"><use href="#i-{{ pc|devicon }}"/></svg></span>
+        <span><b>{{ pc.hostname }}</b><span class="faint small">{{ pc.asset_type }} · {{ pc.manufacturer }} {{ pc.model }}{% if pc.serial_number %} · <span class="mono">{{ pc.serial_number }}</span>{% endif %}</span></span>
+        <span class="spacer"></span>{% if pc.status %}<span class="st-pill st-{{ pc.status.color }}"><i></i>{{ pc.status.name }}</span>{% endif %}
+        {% if pc.last_seen_at %}<span class="seen faint small">seen {{ pc.last_seen_at|naturaltime }}</span>{% endif %}</a>
+      {% if items %}<div class="mini kit-items">{% for d in items %}<a href="{% url 'device' d.pk %}"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg><span class="t">{{ d.hostname }}</span><span class="faint" style="font-size:12px">{{ d.asset_type }}{% if d.model %} · {{ d.manufacturer }} {{ d.model }}{% endif %}</span></a>{% endfor %}</div>
+      {% else %}<p class="faint small kit-items" style="margin:0">Nothing attached.</p>{% endif %}
+    </div>
+    {% endfor %}
+    {% if loose %}
+    <div class="card kit">
+      <div class="kit-head"><span class="devicon"><svg class="i"><use href="#i-box"/></svg></span><span><b>Not attached to a computer</b><span class="faint small">{% if sets %}Open one to attach it, or <a class="link" href="{% url 'suggested_links' %}">review suggested links</a>{% else %}theirs on its own{% endif %}</span></span></div>
+      <div class="mini kit-items">{% for d in loose %}<a href="{% url 'device' d.pk %}"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg><span class="t">{{ d.hostname }}</span><span class="faint" style="font-size:12px">{{ d.asset_type|default:"Unclassified" }}{% if d.model %} · {{ d.manufacturer }} {{ d.model }}{% endif %}{% if d.attached_to %} · on {{ d.attached_to }}{% endif %}</span></a>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% if not sets and not loose %}<p class="faint">No equipment assigned.</p>{% endif %}
+  </div>
+
+  <div class="two">
+    <div class="section">
+      <h2>Open tickets <span class="faint">{{ open_tickets|length }}</span></h2>
+      {% if open_tickets %}<div class="card"><div class="mini" style="padding:6px 16px">
+        {% for t in open_tickets %}<a href="{% url 'ticket' t.pk %}"><span class="s {{ t.status }}"></span><span class="mono faint">#{{ t.pk }}</span><span class="t">{{ t.summary }}</span><span class="faint" style="font-size:12px">{{ t.created_at|date:"M j, Y" }}</span></a>{% endfor %}
+      </div></div>{% else %}<p class="faint">None.</p>{% endif %}
+    </div>
+    <div class="section">
+      <h2>Recently closed</h2>
+      {% if recent_tickets %}<div class="card"><div class="mini" style="padding:6px 16px">
+        {% for t in recent_tickets %}<a href="{% url 'ticket' t.pk %}"><span class="s {{ t.status }}"></span><span class="mono faint">#{{ t.pk }}</span><span class="t">{{ t.summary }}</span><span class="faint" style="font-size:12px">{{ t.created_at|date:"M j, Y" }}</span></a>{% endfor %}
+      </div></div>{% else %}<p class="faint">None.</p>{% endif %}
+    </div>
+  </div>
+
+  {% if past %}
+  <div class="section">
+    <h2>Equipment history</h2>
+    <div class="card history"><table class="grid"><tbody>
+      {% for e in past %}<tr><td style="white-space:nowrap">{{ e.at|date:"M j, Y" }}</td>
+        <td><a class="link" href="{% url 'device' e.device_id %}">{{ e.device }}</a> {% if e.kind == "assigned" %}assigned{% else %}{{ e.get_kind_display|lower }}{% endif %}{% if e.detail %}<span class="faint"> · {{ e.detail }}</span>{% endif %}</td>
+        <td class="faint" style="text-align:right">{{ e.by|default:"" }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% load helpdesk %}
+<div class="page-head">
+  <h1>Email</h1><span class="sub">{{ mailbox|default:"mailbox" }}</span>
+</div>
+{% if not configured %}
+<div class="card notice"><svg class="i"><use href="#i-key"/></svg>
+  <div><b>Email-in isn't configured.</b> Set <code>HELPDESK_MAIL_TENANT</code>, <code>_CLIENT</code>, <code>_MAILBOX</code>, <code>_CERT</code> and <code>_KEY</code>, then run <code>manage.py mail_poll</code>.</div></div>
+{% elif mode == "shadow" %}
+<div class="card notice mail-shadow"><svg class="i"><use href="#i-moon"/></svg>
+  <div><b>Shadow mode.</b> The poller only records what it <i>would</i> do: no tickets, no replies, nothing moved in the mailbox.
+    Compare the log with what you file by hand, and use “Always ignore” to grow the rules.
+    {% if test_senders %}<br><b>Test senders handled for real:</b> {{ test_senders|join:", " }}.{% endif %}
+    {% if state.last_poll_at %}<span class="faint">Last checked {{ state.last_poll_at|ago }}.</span>{% endif %}</div></div>
+{% elif mode != "live" %}
+<div class="card notice"><svg class="i"><use href="#i-moon"/></svg><div><b>Email-in is off</b> (<code>HELPDESK_MAIL_MODE=off</code>).</div></div>
+{% endif %}
+{% if state.last_error %}<div class="card notice mail-error"><svg class="i"><use href="#i-zap"/></svg><div><b>Last poll failed:</b> <span class="mono small">{{ state.last_error|truncatechars:300 }}</span></div></div>{% endif %}
+<div class="chips mail-tabs">
+  <a class="chip {% if tab == 'triage' %}on{% endif %}" href="{% url 'mail_triage' %}">Triage</a>
+  <a class="chip {% if tab == 'log' %}on{% endif %}" href="{% url 'mail_log' %}">Log</a>
+  <a class="chip {% if tab == 'rules' %}on{% endif %}" href="{% url 'mail_rules' %}">Rules</a>
+</div>

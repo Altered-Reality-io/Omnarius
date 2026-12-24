@@ -1,0 +1,11 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ attachment.filename }}</title>
+<link rel="stylesheet" href="{% static 'app.css' %}"><script src="{% static 'theme.js' %}"></script></head>
+<body class="pdf-blocked">
+  <div class="card">
+    <h2>This PDF isn't shown here</h2>
+    <p>It contains active content (scripts, launch actions or embedded files), so it isn't opened on
+      the helpdesk's own pages. Download it and open it in a PDF reader, if you trust where it came from.</p>
+    <a class="btn primary" href="{% url 'attachment' attachment.pk %}?download=1" download>Download {{ attachment.filename }}</a>
+  </div>
+</body></html>

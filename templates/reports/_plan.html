@@ -1,0 +1,10 @@
+{% load humanize %}<div class="stats plan">
+  {% for b in summary.buckets %}
+  <div class="card stat{% if b.key == 'overdue' and b.count %} overdue{% endif %}">
+    <div class="k">{{ b.label }}</div>
+    <div class="v">{{ b.count }} asset{{ b.count|pluralize }}{% if b.priced %} · {% if b.guessed or b.unpriced %}~{% endif %}${{ b.cost|intcomma }}{% elif b.count %} · <span class="faint">no prices</span>{% endif %}</div>
+    <div class="d">{% for t, n in b.types %}{{ n }} {{ t }}{% if not forloop.last %}, {% endif %}{% empty %}Nothing due{% endfor %}{% if b.unpriced and b.priced %} · {{ b.unpriced }} with no price, not in the cost{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% if summary.unknown %}<p class="report-desc faint">{{ summary.unknown }} asset{{ summary.unknown|pluralize }} {{ summary.unknown|pluralize:"has,have" }} no purchase date, so {{ summary.unknown|pluralize:"it isn't,they aren't" }} in the plan. They're listed as Unknown below.</p>{% endif %}

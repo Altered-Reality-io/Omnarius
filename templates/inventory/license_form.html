@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if lic %}Edit license{% else %}New license{% endif %} · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>{% if lic %}Edit license{% else %}New license{% endif %}</h1><div class="spacer"></div>
+    <a class="btn ghost" href="{% url 'licenses' %}{% if lic %}?open={{ lic.pk }}#license-{{ lic.pk }}{% endif %}">Back to Licenses</a></div>
+  <form class="card form-card" method="post" autocomplete="off">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="err">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="settings-grid">
+      {% for f in form %}<div class="form-row{% if f.name == 'notes' or f.name == 'titles' %} wide{% endif %}">
+        {% if f.field.widget.input_type == "checkbox" %}<label class="check">{{ f }} {{ f.label }}</label>
+        {% else %}<label class="field" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% endif %}
+        {% if f.help_text %}<p class="faint small" style="margin:4px 0 0">{{ f.help_text }}</p>{% endif %}
+        {% for e in f.errors %}<p class="err-text small">{{ e }}</p>{% endfor %}
+      </div>{% endfor %}
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn primary">Save</button></div>
+  </form>
+  {% if lic and user.is_admin %}
+  <form method="post" action="{% url 'license_delete' lic.pk %}" style="margin-top:12px">{% csrf_token %}
+    <button class="btn ghost" data-confirm="Delete this license for good? Retiring keeps it on record.">Delete for good</button></form>
+  {% endif %}
+  {% if accesses %}<div class="section"><h2>Key shown <span class="faint">every time someone showed it</span></h2>
+    <div class="card"><table class="grid"><tbody>{% for a in accesses %}<tr><td>{{ a.at|date:"M j, Y g:i A" }}</td><td>{{ a.user|default:"?" }}</td><td class="mono faint">{{ a.ip_address|default:"" }}</td></tr>{% endfor %}</tbody></table></div>
+  </div>{% endif %}
+</div>
+{% endblock %}

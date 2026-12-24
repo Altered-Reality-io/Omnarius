@@ -1,0 +1,70 @@
+{% load static helpdesk %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if dev %}DEV · {% endif %}{% block title %}Omnarius{% endblock %}</title>
+  <script src="{% static 'theme.js' %}"></script>
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'brand/favicon-32.png' %}" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="{% static 'brand/apple-touch-icon.png' %}">
+  <link rel="preload" href="{% static 'fonts/inter-var.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'app.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% include "_icons.html" %}
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="{% url 'queue' %}">
+      <svg class="brand-logo" aria-hidden="true"><use href="#brand-mark-small"/></svg>
+      <span>Omnarius{% if dev %}<b class="dev-tag" title="HELPDESK_DEBUG is on: this is a dev server">DEV</b>{% endif %}<small>{{ org_name }}</small></span>
+    </a>
+    <button type="button" class="btn ghost icon menu-btn" data-toggle-class="menu-open" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
+    <a class="btn primary btn-new" href="{% url 'ticket_new' %}"><svg class="i"><use href="#i-plus"/></svg>New ticket <kbd style="margin-left:auto;background:transparent;border-color:rgba(255,255,255,.35);color:rgba(255,255,255,.8)">C</kbd></a>
+    <nav class="nav">
+      <div class="nav-label">Tickets</div>
+      {% with v=view|default:"" %}
+      <a href="{% url 'queue' %}?view=mine" class="{% if nav == 'tickets' and v == 'mine' %}on{% endif %}"><svg class="i"><use href="#i-user"/></svg>My tickets<span class="count">{{ counts.mine|default:"" }}</span></a>
+      <a href="{% url 'queue' %}?view=unassigned" class="{% if nav == 'tickets' and v == 'unassigned' %}on{% endif %}"><svg class="i"><use href="#i-dashed"/></svg>Unassigned<span class="count">{{ counts.unassigned|default:"" }}</span></a>
+      <a href="{% url 'queue' %}?view=open" class="{% if nav == 'tickets' and v == 'open' %}on{% endif %}"><svg class="i"><use href="#i-open"/></svg>Open<span class="count">{{ counts.open|default:"" }}</span></a>
+      <a href="{% url 'queue' %}?view=waiting" class="{% if nav == 'tickets' and v == 'waiting' %}on{% endif %}"><svg class="i"><use href="#i-clock"/></svg>Waiting<span class="count">{{ counts.waiting|default:"" }}</span></a>
+      <a href="{% url 'queue' %}?view=closed" class="{% if nav == 'tickets' and v == 'closed' %}on{% endif %}"><svg class="i"><use href="#i-check"/></svg>Closed</a>
+      <a href="{% url 'queue' %}?view=all" class="{% if nav == 'tickets' and v == 'all' %}on{% endif %}"><svg class="i"><use href="#i-layers"/></svg>All tickets</a>
+      {% endwith %}
+      <a href="{% url 'recurring_list' %}" class="{% if nav == 'recurring' %}on{% endif %}"><svg class="i"><use href="#i-repeat"/></svg>Recurring</a>
+      <a href="{% url 'mail_triage' %}" class="{% if nav == 'mail' %}on{% endif %}"><svg class="i"><use href="#i-inbox"/></svg>Email triage<span class="count{% if mail_triage %} hot{% endif %}">{{ mail_triage|default:"" }}</span></a>
+      <div class="nav-label">Inventory</div>
+      <a href="{% url 'devices' %}" class="{% if nav == 'devices' %}on{% endif %}"><svg class="i"><use href="#i-monitor"/></svg>Assets</a>
+      <a href="{% url 'people' %}" class="{% if nav == 'people' %}on{% endif %}"><svg class="i"><use href="#i-user"/></svg>People</a>
+      <a href="{% url 'licenses' %}" class="{% if nav == 'licenses' %}on{% endif %}"><svg class="i"><use href="#i-key"/></svg>Licenses</a>
+      <a href="{% url 'agents' %}" class="{% if nav == 'agents' %}on{% endif %}"><svg class="i"><use href="#i-zap"/></svg>Agents<span class="count{% if agents_pending %} hot{% endif %}">{{ agents_pending|default:"" }}</span></a>
+      <div class="nav-label">Reports</div>
+      <a href="{% url 'reports' %}" class="{% if nav == 'reports' %}on{% endif %}"><svg class="i"><use href="#i-chart"/></svg>Reports</a>
+      {% if user.is_admin %}<div class="nav-label">Admin</div>
+      <a href="{% url 'vault' %}" class="{% if nav == 'vault' %}on{% endif %}"><svg class="i"><use href="#i-key"/></svg>BitLocker vault</a>
+      <a href="{% url 'site_settings' %}" class="{% if nav == 'site_settings' %}on{% endif %}"><svg class="i"><use href="#i-sliders"/></svg>Settings</a>{% endif %}
+    </nav>
+    {% if app_version %}<div class="side-ver{% if app_version.stale %} warn{% endif %}" title="{% if app_version.built %}Built {{ app_version.built }}{% endif %}{% if app_version.checkout %} · VM checkout {{ app_version.checkout }}{% endif %}">
+      Omnarius {% if app_version.url %}<a href="{{ app_version.url }}" target="_blank" rel="noopener" class="mono">{{ app_version.short }}</a>{% else %}<span class="mono">{{ app_version.short }}</span>{% endif %}
+    </div>{% endif %}
+    <div class="side-foot">
+      <span class="av" style="--h:{{ user|hue }}">{{ user|initials }}</span>
+      <div class="who"><b>{{ user }}</b><span>{{ user.get_role_display }}</span></div>
+      <a class="btn ghost icon {% if nav == 'settings' %}on{% endif %}" href="{% url 'settings' %}" title="My settings"><svg class="i"><use href="#i-user"/></svg></a>
+      <button class="btn ghost icon" data-theme-toggle title="Toggle theme"><svg class="i"><use href="#i-moon"/></svg></button>
+      {% if user.is_staff and user.is_admin %}<a class="btn ghost icon" href="{% url 'admin:index' %}" title="Admin"><svg class="i"><use href="#i-sliders"/></svg></a>{% endif %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn ghost icon" title="Sign out"><svg class="i"><use href="#i-logout"/></svg></button></form>
+    </div>
+  </aside>
+  <main class="main">
+    {% if app_version.stale %}<div class="ver-banner">Running <b class="mono">{{ app_version.short }}</b> but the VM's code is at <b class="mono">{{ app_version.checkout }}</b>: the checkout changed but the containers didn't. Run <code>docker compose up -d --build</code> (or, with ready-made images, set <code>OMNARIUS_VERSION</code> to match and <code>docker compose pull &amp;&amp; docker compose up -d</code>).</div>
+    {% elif app_version.behind %}<div class="ver-banner">GitHub has newer code (<b class="mono">{{ app_version.origin }}</b>) than the VM's checkout (<b class="mono">{{ app_version.checkout }}</b>). Run <code>git pull --ff-only &amp;&amp; docker compose up -d --build</code>.</div>{% endif %}
+    {% if backup.stale %}<div class="ver-banner">The last backup ran {{ backup.last|timesince }} ago. Check the backup timer on the server: <code>systemctl status helpdesk-backup.timer</code> and <code>journalctl -u helpdesk-backup</code>.</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<div class="toasts" id="toasts">{% for m in messages %}<div class="toast {{ m.tags }}">{{ m }}</div>{% endfor %}</div>
+</body>
+</html>

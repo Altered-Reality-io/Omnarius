@@ -1,0 +1,2 @@
+# Let's Encrypt the usual way: ports 80/443 must be reachable from the internet.
+tls {$HELPDESK_TLS}

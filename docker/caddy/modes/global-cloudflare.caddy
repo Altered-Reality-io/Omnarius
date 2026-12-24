@@ -1,0 +1,2 @@
+# Let's Encrypt over Cloudflare DNS (DNS-01): Caddy adds and removes the TXT record.
+acme_dns cloudflare {env.CF_API_TOKEN}

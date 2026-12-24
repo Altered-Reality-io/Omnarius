@@ -1,0 +1,99 @@
+{% extends "base.html" %}{% load humanize %}
+{% block title %}BitLocker vault · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>BitLocker vault</h1>{% if vault %}<span class="sub">{{ key_count }} key{{ key_count|pluralize }} from {{ device_count }} PC{{ device_count|pluralize }}</span>{% endif %}</div>
+
+  {% if shown_code %}
+  <div class="card recovery-code">
+    <div class="rc-title"><svg class="i"><use href="#i-key"/></svg><b>Recovery code: save it now, it will not be shown again</b></div>
+    <code id="recovery-code">{{ shown_code }}</code>
+    <p>This code can reset the vault passphrase if it is ever forgotten. Put it in your password manager <b>and</b> print a copy for the safe.
+       Keep it somewhere other than the passphrase. Anyone with this code can unlock every stored BitLocker key.</p>
+    <div class="rc-actions">
+      <button type="button" class="btn" data-copy="#recovery-code">Copy</button>
+      <button type="button" class="btn" data-print>Print</button>
+      <a class="btn primary" href="{% url 'vault' %}">I've saved it</a>
+    </div>
+    <div class="print-only">Omnarius BitLocker vault recovery code · vault {{ vault.key_id }} · {% now "M j, Y" %}</div>
+  </div>
+  {% endif %}
+
+  {% if not vault %}
+  <div class="card notice"><svg class="i"><use href="#i-key"/></svg><div>
+    <b>Set up the vault to start collecting BitLocker recovery keys.</b><br>
+    Each PC encrypts its keys before sending them; only this passphrase can unlock them.
+    The server never stores the passphrase, so <b>if it is lost, every stored key is lost with it.</b>
+    Pick something long every admin can type, and store it in your password manager. Creating the vault also gives you a one-time
+    <b>recovery code</b> that can reset a forgotten passphrase; print that one for the safe.
+  </div></div>
+  <form class="card form-card" method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <div class="form-row"><label class="field" for="new">Vault passphrase</label><input id="new" type="password" name="new" minlength="{{ min_length }}" required autocomplete="new-password" placeholder="At least {{ min_length }} characters; a few random words works well"></div>
+    <div class="form-row"><label class="field" for="confirm">Type it again</label><input id="confirm" type="password" name="confirm" minlength="{{ min_length }}" required autocomplete="new-password"></div>
+    <div class="form-row"><label class="field"><input type="checkbox" name="written_down"> I've written the passphrase down and stored it somewhere safe</label></div>
+    <div style="display:flex;justify-content:flex-end"><button class="btn primary"><svg class="i"><use href="#i-lock"/></svg>Create vault</button></div>
+  </form>
+  {% else %}
+  <div class="two">
+    <div class="card vault-status">
+      <h3>Status</h3>
+      <dl class="kv">
+        <dt>Key</dt><dd class="mono">RSA-3072 · {{ vault.key_id }}</dd>
+        <dt>Created</dt><dd>{{ vault.created_at|date:"M j, Y" }} by {{ vault.created_by|default:"?" }}</dd>
+        <dt>Passphrase</dt><dd>{% if vault.passphrase_changed_at %}changed {{ vault.passphrase_changed_at|naturaltime }}{% else %}original{% endif %}</dd>
+        <dt>Recovery code</dt><dd>{% if vault.has_recovery_code %}made {{ vault.recovery_created_at|date:"M j, Y" }}{% else %}<span class="pill bad">none: make one</span>{% endif %}</dd>
+        <dt>Stored</dt><dd>{{ key_count }} key{{ key_count|pluralize }}, {{ device_count }} PC{{ device_count|pluralize }}</dd>
+      </dl>
+      <p class="faint small" style="margin:12px 0 0">To find the PC for a recovery screen, type its <b>Key ID</b> into the Assets search.</p>
+    </div>
+    <form class="card form-card" method="post" style="margin:0">{% csrf_token %}
+      <input type="hidden" name="action" value="change">
+      <h3 style="margin-top:0">Change passphrase</h3>
+      <div class="form-row"><input type="password" name="old" required placeholder="Current passphrase" autocomplete="current-password"></div>
+      <div class="form-row"><input type="password" name="new" minlength="{{ min_length }}" required placeholder="New passphrase" autocomplete="new-password"></div>
+      <div class="form-row"><input type="password" name="confirm" minlength="{{ min_length }}" required placeholder="New passphrase again" autocomplete="new-password"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn">Change</button></div>
+    </form>
+  </div>
+  <div class="two" style="margin-top:14px">
+    <form class="card form-card" method="post" style="margin:0">{% csrf_token %}
+      <input type="hidden" name="action" value="reset">
+      <h3 style="margin-top:0">Forgot the passphrase?</h3>
+      <p class="faint small" style="margin:-4px 0 12px">Use the recovery code to set a new one. The code is used up and you get a fresh one to save.</p>
+      <div class="form-row"><input name="code" required placeholder="Recovery code (XXXXX-XXXXX-...)" autocomplete="off" class="mono"></div>
+      <div class="form-row"><input type="password" name="new" minlength="{{ min_length }}" required placeholder="New passphrase" autocomplete="new-password"></div>
+      <div class="form-row"><input type="password" name="confirm" minlength="{{ min_length }}" required placeholder="New passphrase again" autocomplete="new-password"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn">Reset passphrase</button></div>
+    </form>
+    <form class="card form-card" method="post" style="margin:0">{% csrf_token %}
+      <input type="hidden" name="action" value="regenerate">
+      <h3 style="margin-top:0">{% if vault.has_recovery_code %}New recovery code{% else %}Make a recovery code{% endif %}</h3>
+      <p class="faint small" style="margin:-4px 0 12px">{% if vault.has_recovery_code %}If the printed code may have been seen or lost, replace it. The old one stops working.{% else %}This vault has no recovery code yet. Make one now.{% endif %}</p>
+      <div class="form-row"><input type="password" name="old" required placeholder="Current passphrase" autocomplete="current-password"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn">{% if vault.has_recovery_code %}Replace code{% else %}Make code{% endif %}</button></div>
+    </form>
+  </div>
+  <div class="section" style="margin-top:24px">
+    <h2>Access log <span class="faint">every reveal and failed attempt</span></h2>
+    <div class="card"><table class="grid"><thead><tr><th>When</th><th>Who</th><th>PC</th><th>Key</th><th>Result</th><th>Reason</th><th>IP</th></tr></thead><tbody>
+      {% for a in accesses %}<tr>
+        <td style="white-space:nowrap" data-sort="{{ a.at|date:'c' }}">{{ a.at|date:"M j, Y g:i A" }}</td><td>{{ a.user|default:"?" }}</td>
+        <td><a class="link mono" href="{% url 'device' a.recovery_key.device_id %}">{{ a.recovery_key.device.hostname }}</a></td>
+        <td class="mono">{{ a.recovery_key.volume }} {{ a.recovery_key.key_id_short }}</td>
+        <td>{% if a.success %}<span class="pill good">Revealed</span>{% elif a.refused %}<span class="pill bad">Refused: daily limit</span>{% elif a.unreadable %}<span class="pill bad">Key unreadable</span>{% else %}<span class="pill bad">Wrong passphrase</span>{% endif %}</td>
+        <td>{{ a.reason }}</td><td class="mono faint">{{ a.ip_address|default:"" }}</td>
+      </tr>{% empty %}<tr><td colspan="7" class="faint">No keys have been revealed yet.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  <div class="section">
+    <h2>Vault events</h2>
+    <div class="card"><table class="grid"><thead><tr><th>When</th><th>Who</th><th>Event</th><th>IP</th></tr></thead><tbody>
+      {% for e in events %}<tr><td style="white-space:nowrap" data-sort="{{ e.at|date:'c' }}">{{ e.at|date:"M j, Y g:i A" }}</td><td>{{ e.user|default:"?" }}</td>
+        <td>{% if e.failed %}<span class="pill bad">{{ e.get_kind_display }}</span>{% else %}{{ e.get_kind_display }}{% endif %}</td><td class="mono faint">{{ e.ip_address|default:"" }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="faint">Nothing yet.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Import assets · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>Import assets</h1><span class="sub">from a spreadsheet</span><div class="spacer"></div>
+    <a class="btn ghost" href="{% url 'devices' %}">Back to Assets</a></div>
+  {% if not draft %}
+  <form class="card form-card import-start" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="form-row">
+      <label class="field" for="file">CSV or Excel file (first sheet), up to 2 MB</label>
+      <input id="file" type="file" name="file" accept=".csv,.txt,.xlsx,.xlsm,text/csv" required>
+    </div>
+    <ul class="import-help">
+      <li>Nothing is saved until you've seen the preview and pressed Import.</li>
+      <li>Columns are matched by their header (Name, Serial number, Type, Assigned to, Location...). You can fix the matching on the preview.</li>
+      <li>A row updates the asset with the same <b>ID</b> (from an export), else the same <b>serial number</b>, else the same <b>name</b>. Otherwise it's a new asset.</li>
+      <li>A blank cell leaves that value as it is. Dates like 2026-12-31 or 12/31/2026.</li>
+      <li>To fix many assets at once: <b>Export</b> from the Assets list, edit in Excel, import it back.</li>
+    </ul>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn primary">Preview</button>
+      <a class="btn ghost" href="?template=1">Download a blank template</a></div>
+  </form>
+  {% else %}
+  <form method="post" class="import-preview">
+    {% csrf_token %}
+    <input type="hidden" name="draft" value="{{ draft.pk }}">
+    <div class="import-summary card">
+      <span class="pill import-new">{{ summary.new }} new</span>
+      <span class="pill import-update">{{ summary.update }} updated</span>
+      <span class="pill">{{ summary.same }} unchanged</span>
+      {% if summary.skip %}<span class="pill import-skip">{{ summary.skip }} skipped: problems</span>{% endif %}
+      <span class="spacer"></span>
+      <a class="btn ghost" href="{% url 'device_import' %}">Another file</a>
+      <button class="btn" name="action" value="check">Re-check</button>
+      <button class="btn primary" name="action" value="import" {% if not summary.new and not summary.update %}disabled{% endif %}>Import {{ summary.new|add:summary.update }} row{{ summary.new|add:summary.update|pluralize }}</button>
+    </div>
+
+    <div class="section"><h2>Columns <span class="faint">change a match, then Re-check</span></h2>
+      <div class="card import-columns">
+        {% for header, key in columns %}<label class="import-col"><span class="mono">{{ header|default:"(no header)" }}</span>
+          <select name="map"><option value="">Ignore</option>{% for value, label in fields %}<option value="{{ value }}" {% if value == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endfor %}
+      </div>
+    </div>
+
+    <div class="section"><h2>Rows {% if rows|length > shown %}<span class="faint">first {{ shown }} of {{ rows|length }}</span>{% endif %}</h2>
+      <div class="card" style="overflow-x:auto"><table class="grid import-rows">
+        <thead><tr><th>Row</th><th>Asset</th><th>What happens</th><th>Details</th></tr></thead>
+        <tbody>{% for r in rows|slice:shown %}<tr class="import-{{ r.action }}">
+          <td class="faint">{{ r.line }}</td>
+          <td class="strong">{% if r.device %}<a class="link" href="{% url 'device' r.device.pk %}">{{ r.name }}</a>{% else %}{{ r.name|default:"—" }}{% endif %}</td>
+          <td style="white-space:nowrap">{% if r.action == "new" %}<span class="pill import-new">New</span>{% elif r.action == "update" %}<span class="pill import-update">Update</span>{% elif r.action == "same" %}<span class="pill">No change</span>{% else %}<span class="pill import-skip">Skipped</span>{% endif %}</td>
+          <td>{% for p in r.problems %}<div class="import-problem">{{ p }}</div>{% endfor %}
+            {% if not r.problems %}{% for label, before, after in r.changes %}<div><span class="faint">{{ label }}:</span> {% if r.device %}<s class="faint">{{ before }}</s> → {% endif %}{{ after }}</div>{% endfor %}{% endif %}
+            {% for n in r.notes %}<div class="faint small">{{ n }}</div>{% endfor %}</td>
+        </tr>{% empty %}<tr><td colspan="4"><div class="empty"><div>No rows with anything in the matched columns.</div></div></td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

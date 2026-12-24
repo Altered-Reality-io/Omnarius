@@ -1,0 +1,31 @@
+{% extends "inventory/print_base.html" %}
+{% block title %}Asset labels{% endblock %}
+{% block body_class %}labels size-{{ size }}{% endblock %}
+{% block back %}{% if labels|length == 1 %}{% url 'device' labels.0.device.pk %}{% else %}{% url 'devices' %}{% endif %}{% endblock %}
+{% block tools %}
+<form method="get" data-autosubmit class="label-options">
+  {% for l in labels %}<input type="hidden" name="device" value="{{ l.device.pk }}">{% endfor %}
+  <label>Labels <select name="size">{% for key, s in sizes.items %}<option value="{{ key }}" {% if key == size %}selected{% endif %} title="{{ s.1 }}">{{ s.0 }}</option>{% endfor %}</select></label>
+  {% if size == "sheet" %}<label title="Start partway down a sheet you've used before">Skip <input type="number" name="skip" min="0" max="29" value="{{ skip_n }}"> labels</label>{% endif %}
+  <span class="hint">{{ labels|length }} label{{ labels|length|pluralize }} · {% for key, s in sizes.items %}{% if key == size %}{{ s.1 }}{% endif %}{% endfor %}</span>
+</form>
+{% endblock %}
+{% block content %}
+{% if not has_qr %}<p class="warn">QR codes are off: the server is missing the <code>segno</code> package. Labels print with names only.</p>{% endif %}
+<main class="label-page">
+  {% for _ in skip %}<div class="label blank"></div>{% endfor %}
+  {% for l in labels %}
+  <div class="label">
+    {% if l.qr %}<div class="qr">{{ l.qr }}</div>{% endif %}
+    <div class="text">
+      <b>{{ l.device.hostname }}</b>
+      {% if l.device.serial_number %}<span>S/N {{ l.device.serial_number }}</span>{% endif %}
+      {% if l.device.asset_tag %}<span>Tag {{ l.device.asset_tag }}</span>{% endif %}
+      <small>{{ l.device.asset_type|default:"" }}</small>
+    </div>
+  </div>
+  {% empty %}
+  <p>No assets picked. Tick some on the Assets list and choose Labels.</p>
+  {% endfor %}
+</main>
+{% endblock %}

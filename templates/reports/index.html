@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Reports · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>Reports</h1><span class="sub">Every report exports to Excel and PDF</span></div>
+  {% for group, entries in groups.items %}
+  <div class="section-title">{{ group }}</div>
+  <div class="report-cards">
+    {% for e in entries %}
+    <a class="card report-card" href="{% url 'report' e.report.slug %}">
+      <div class="rc-head"><b>{{ e.report.title }}</b>
+        {% if e.flagged %}<span class="rc-flag">{{ e.flagged }}</span>{% elif e.total is not None %}<span class="rc-flag ok">✓</span>{% endif %}</div>
+      <p>{{ e.report.description }}</p>
+      <span class="rc-foot">{% if e.total is not None %}{% if e.flagged %}{{ e.flagged }} {{ e.report.flagged_label }} · {% endif %}{{ e.total }} row{{ e.total|pluralize }}{% else %}Pick a date range{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <div class="section-title">Custom</div>
+  <div class="report-cards">
+    <a class="card report-card new-report" href="{% url 'custom_report_new' %}">
+      <div class="rc-head"><b><svg class="i"><use href="#i-plus"/></svg> New custom report</b></div>
+      <p>Pick tickets, devices or installed software, add filters and columns, save it as a card here.</p>
+      <span class="rc-foot">Exports to Excel and PDF</span>
+    </a>
+    {% for s in saved %}
+    <a class="card report-card" href="{% url 'custom_report' s.report.pk %}">
+      <div class="rc-head"><b>{{ s.report.name }}</b></div>
+      <p>{{ s.report.description|default:s.summary }}</p>
+      <span class="rc-foot" title="{{ s.summary }}">{{ s.summary|truncatechars:90 }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

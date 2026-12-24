@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}Email log · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  {% include "mail/_head.html" %}
+  <div class="chips">
+    {% for key, f in filters.items %}<a class="chip {% if view == key %}on{% endif %}" href="?view={{ key }}">{{ f.0 }} <span>{{ f.1 }}</span></a>{% endfor %}
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table class="grid mail-table">
+      <thead><tr><th>Received</th><th>From</th><th>Subject</th><th>{% if mode == "shadow" %}Would{% else %}Did{% endif %}</th><th>Rule</th><th>Result</th></tr></thead>
+      <tbody>
+      {% for m in items %}
+        <tr>
+          <td style="white-space:nowrap" title="{{ m.received_at }}" data-sort="{{ m.received_at|date:'c' }}">{{ m.received_at|ago }}</td>
+          <td><span title="{{ m.from_name }}" class="mono small">{{ m.from_address }}</span></td>
+          <td>{{ m.subject|default:"(no subject)"|truncatechars:90 }}{% if m.auto_submitted %} <span class="tag">auto</span>{% endif %}</td>
+          <td style="white-space:nowrap"><span class="tag mail-{{ m.decision }}">{{ m.get_decision_display }}</span>{% if m.folder %}<div class="faint small">→ {{ m.folder }}{% if m.waits_for_close %} when closed{% elif m.filed_at %} ✓{% endif %}</div>{% endif %}</td>
+          <td class="small">{{ m.rule.name|default:"—" }}</td>
+          <td class="small">
+            {% if m.ticket %}<a href="{% url 'ticket' m.ticket.pk %}">#{{ m.ticket.pk }}</a> {% endif %}
+            <span class="{% if m.state == 'error' %}mail-err{% else %}faint{% endif %}">{{ m.get_state_display }}</span>
+            {% if m.detail %}<div class="faint small">{{ m.detail|truncatechars:160 }}</div>{% endif %}
+            {% if m.state == 'error' and m.decision in retryable %}<form method="post" action="{% url 'mail_retry' m.pk %}">{% csrf_token %}<button class="btn ghost">Retry</button></form>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="faint">No mail yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

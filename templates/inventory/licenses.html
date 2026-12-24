@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Licenses · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1>Licenses</h1><span class="sub">{{ groups|length }} title{{ groups|length|pluralize }} · {{ keys }} key{{ keys|pluralize }}{% if over %} · <b class="over-text">{{ over }} over</b>{% endif %}</span>
+    <div class="spacer"></div>
+    <form class="search" method="get">
+      <svg class="i"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ search }}" placeholder="Title, vendor, label, PC, notes" data-search autocomplete="off">
+      <input type="hidden" name="show" value="{{ show }}"><kbd>/</kbd>
+    </form>
+    <a class="btn primary" href="{% url 'license_new' %}"><svg class="i"><use href="#i-plus"/></svg>New license</a>
+  </div>
+  <div class="chips" style="margin-bottom:14px">
+    <a class="chip{% if show == 'active' %} on{% endif %}" href="?show=active{% if search %}&q={{ search|urlencode }}{% endif %}">Active</a>
+    <a class="chip{% if show == 'review' %} on{% endif %}" href="?show=review{% if search %}&q={{ search|urlencode }}{% endif %}" title="Keys that look wrong or out of date">Needs review</a>
+    <a class="chip{% if show == 'retired' %} on{% endif %}" href="?show=retired{% if search %}&q={{ search|urlencode }}{% endif %}">Retired</a>
+    <a class="chip{% if show == 'all' %} on{% endif %}" href="?show=all{% if search %}&q={{ search|urlencode }}{% endif %}">Everything</a>
+  </div>
+  <div class="lic-coverage small">
+    <b>Installed counts are only as good as the software lists behind them.</b>
+    Of your active computers, <b>{{ coverage.live }}</b> report live from an agent (ours or a Spiceworks agent still installed),
+    <b>{{ coverage.old }}</b> only have a list from an old Spiceworks scan, and <b>{{ coverage.none }}</b> have no software list at all.
+    Each PC the agent goes on makes these numbers more accurate.
+  </div>
+  <div class="card lic-table">
+    <div class="lic-row lic-head"><span>Software</span><span>Keys</span><span>Seats</span><span>Installed on</span><span></span></div>
+    {% for g in groups %}
+    <details class="lic-group"{% for lic in g.licenses %}{% if lic.pk == open %} open{% endif %}{% endfor %}>
+      <summary class="lic-row">
+        <span class="strong">{{ g.title }}</span>
+        <span class="mono">{{ g.licenses|length }}</span>
+        <span class="mono">{% if g.seats is None %}unlimited{% else %}{{ g.seats }}{% endif %}</span>
+        <span class="mono">{% if g.software_ids %}{{ g.installed|length }}{% if g.installed %}<span class="faint small lic-live" title="{{ g.live_count }} reporting live from the agent; the rest from old scans"> {{ g.live_count }} live</span>{% endif %}{% else %}—{% endif %}</span>
+        <span>{% if g.over %}<span class="pill bad">{{ g.over }} over</span>{% elif g.software_ids and not g.installed %}<span class="pill">Not installed</span>{% elif g.without_key %}<span class="pill" title="Installed on PCs with no key on record, covered by unused seats">{{ g.without_key }} without a key</span>{% elif g.software_ids and g.seats is not None and show != 'retired' %}<span class="pill good">OK</span>{% endif %}</span>
+      </summary>
+      <div class="lic-body">
+        <table class="grid lic-keys">
+          <thead><tr><th>Key</th><th>Label</th><th>Seats</th><th>On PCs</th><th>Expires</th><th></th></tr></thead>
+          <tbody>{% for lic in g.licenses %}<tr id="license-{{ lic.pk }}" class="{% if lic.retired %}old{% endif %}">
+            <td class="lic-key-box">{% include "inventory/_license_key.html" %}</td>
+            <td>{{ lic.name }}{% for s in lic.software.all %}{% if s.name != g.title %}<div class="faint small" title="Spiceworks has this key under both titles (an upgrade key); it counts toward each">also covers {{ s.name }}</div>{% endif %}{% endfor %}{% if lic.is_volume %} <span class="pill">Volume</span>{% endif %}{% if lic.retired %} <span class="pill">Retired</span>{% endif %}{% for r in lic.review %} <span class="pill warn">{{ r }}</span>{% endfor %}
+              {% if lic.notes %}<div class="faint small">{{ lic.notes|truncatechars:120 }}</div>{% endif %}</td>
+            <td class="mono">{{ lic.seat_limit|default_if_none:"unlimited" }}</td>
+            <td class="lic-pcs">{% with pcs=lic.devices.all %}{% for d in pcs %}{% if forloop.counter <= 6 %}<a class="link mono" href="{% url 'device' d.pk %}">{{ d.hostname }}</a>{% elif forloop.counter == 7 %}<span class="faint small" title="{% for x in pcs %}{{ x.hostname }} {% endfor %}">+{{ pcs|length|add:"-6" }} more</span>{% endif %}{% empty %}<span class="faint">—</span>{% endfor %}{% endwith %}</td>
+            <td style="white-space:nowrap">{{ lic.expires_on|date:"M j, Y"|default:"" }}</td>
+            <td style="text-align:right"><a class="btn ghost sm" href="{% url 'license_edit' lic.pk %}"><svg class="i"><use href="#i-edit"/></svg>Edit</a></td>
+          </tr>{% endfor %}</tbody>
+        </table>
+        {% if g.installed %}<div class="lic-installed"><span class="faint small">Installed on:</span>
+          {% for d in g.installed %}<a class="mono small{% if d.has_key %} link{% else %} lic-nokey{% endif %}{% if not d.live %} lic-old{% endif %}" href="{% url 'device' d.pk %}" title="{{ d.primary_user|default:'' }}{% if not d.has_key %} · no key on record{% endif %}{% if not d.live %} · from an old scan, may be gone{% endif %}">{{ d.hostname }}{% if not d.live %}*{% endif %}</a>{% endfor %}
+          <span class="faint small">· <span class="lic-nokey">grey</span> = no key on record · * = from an old scan, not the agent</span></div>
+        {% elif g.software_ids %}<p class="faint small lic-installed">Not found installed on any active asset.</p>{% endif %}
+      </div>
+    </details>
+    {% empty %}
+    <div class="empty"><svg class="i"><use href="#i-key"/></svg><div>{% if search %}No licenses match.{% elif show == 'review' %}Nothing needs review.{% else %}No licenses yet.{% endif %}</div></div>
+    {% endfor %}
+  </div>
+  <p class="faint small" style="margin-top:10px">Installed on: active assets with the title in their software list, or (Windows) as their OS. A key for several titles (an upgrade key) counts toward each. Over = PCs with no key on record that unused seats can't cover. Showing a key is logged.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+.git
+# ...except what config/version.py needs to record the commit being built
+!.git/HEAD
+!.git/refs/heads
+!.git/packed-refs
+.venv
+**/__pycache__
+*.pyc
+.env
+.env.*
+media/
+staticfiles/
+dev-tls/
+agent/
+secrets/
+backups/
+*.db
+*.sqlite3
+# TLS keys for the proxy, mounted at run time: never baked into an image
+deploy/certs/
+certs/
+*.pem
+*.key
+*.pfx
+.backup.lock
+# Screenshots for the README, not needed in the image
+docs/

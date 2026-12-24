@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}{% if schedule %}{{ schedule.summary }}{% else %}New recurring ticket{% endif %} · Omnarius{% endblock %}
+{% block content %}
+<div class="page" style="max-width:860px">
+  <div class="crumbs"><a href="{% url 'recurring_list' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Recurring tickets</a></div>
+  <div class="page-head"><h1>{% if schedule %}{{ schedule.summary }}{% else %}New recurring ticket{% endif %}</h1>
+    {% if schedule %}<span class="sub">{% if schedule.enabled %}next {{ schedule.next_on|date:"M j, Y" }}{% else %}paused{% endif %}</span>{% endif %}</div>
+  <form class="card form-card settings" method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+    <div class="section-title" style="margin-top:0">The ticket</div>
+    {% include "inventory/_field.html" with field=form.summary %}
+    {% include "inventory/_field.html" with field=form.description %}
+    <div class="settings-grid">
+      {% include "inventory/_field.html" with field=form.category %}
+      {% include "inventory/_field.html" with field=form.priority %}
+      {% include "inventory/_field.html" with field=form.assignee %}
+    </div>
+
+    <div class="section-title">When</div>
+    <div class="settings-grid">
+      <div class="form-row"><label class="field" for="{{ form.every.id_for_label }}">Every</label>
+        <div style="display:flex;gap:8px">{{ form.every }}{{ form.unit }}</div>{% for e in form.every.errors %}<p class="form-error">{{ e }}</p>{% endfor %}</div>
+      {% include "inventory/_field.html" with field=form.starts_on %}
+    </div>
+    <label class="check-row">{{ form.skip_if_open }} {{ form.skip_if_open.label|capfirst }} <span class="faint">(no pile-up if nobody got to it)</span></label>
+    <label class="check-row">{{ form.enabled }} On <span class="faint">(untick to pause it)</span></label>
+
+    <div class="section-title" style="margin-top:18px">Assets</div>
+    {% if devices %}
+    <div class="recurring-assets">{% for d in devices %}
+      <label class="check-row"><input type="checkbox" name="device" value="{{ d.pk }}" checked>
+        <span class="devicon"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg></span> <a class="link" href="{% url 'device' d.pk %}">{{ d.hostname }}</a> <span class="faint">{{ d.asset_type|default:"" }}{% if d.retired %} · retired, skipped{% endif %}</span></label>
+    {% endfor %}</div>
+    <label class="check-row">{{ form.per_asset }} {{ form.per_asset.label|capfirst }} <span class="faint">(otherwise one ticket with them all linked)</span></label>
+    {% endif %}
+    <p class="faint small" style="margin:6px 0 0">{% if devices %}Untick to take an asset off. {% else %}None: the ticket isn't about particular assets. {% endif %}To add assets, use Recurring tickets on an asset's page, or tick them on <a class="link" href="{% url 'devices' %}">Assets</a> and choose Recurring ticket.</p>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:20px">
+      <a class="btn ghost" href="{% url 'recurring_list' %}">Cancel</a>
+      {% if can_change %}<button class="btn primary">{% if schedule %}Save{% else %}<svg class="i"><use href="#i-plus"/></svg>Create schedule{% endif %}</button>
+      {% else %}<span class="faint small">Only {{ schedule.created_by|default:"an admin" }}{% if schedule.created_by %} or an admin{% endif %} can change this schedule.</span>{% endif %}
+    </div>
+  </form>
+
+  {% if schedule %}
+  {% if recent %}
+  <div class="section"><h2>Tickets it opened</h2>
+    <div class="card"><table class="grid"><tbody>{% for t in recent %}<tr class="link" data-href="{% url 'ticket' t.pk %}">
+      <td style="white-space:nowrap"><a href="{% url 'ticket' t.pk %}">#{{ t.pk }}</a></td><td>{{ t.summary }}</td>
+      <td class="faint" style="white-space:nowrap">{{ t.created_at|date:"M j, Y" }}</td><td>{{ t.get_status_display }}</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+  {% endif %}
+  {% if can_change %}<form method="post" action="{% url 'recurring_delete' schedule.pk %}" data-confirm="Delete this schedule? Tickets it opened are kept." style="margin-top:22px">
+    {% csrf_token %}<button class="btn danger">Delete schedule</button>
+  </form>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

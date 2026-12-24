@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}Coming due · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs"><a href="{% url 'devices' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Assets</a></div>
+  <div class="page-head"><h1>Coming due</h1><span class="sub">{{ soon|length }} in the next {{ ahead }} days</span></div>
+  <p class="faint small" style="margin:-6px 0 16px">Warranties{% if warranty_days %} (reminder {{ warranty_days }} days before){% else %} (reminders off){% endif %}{% for cf in fields %}, {{ cf.name }} ({{ cf.remind_days }} days before){% endfor %}, on assets in use.
+    When a reminder day comes, a ticket opens in Unassigned with the assets linked; nothing is emailed.
+    Date fields get a reminder in Admin → Custom fields (“Remind days before”).</p>
+  {% for title, items, empty in sections %}
+  <div class="section"><h2>{{ title }}</h2>
+    <div class="card" style="overflow-x:auto"><table class="grid">
+      <thead><tr><th>Date</th><th>What</th><th>Asset</th><th>Person</th><th>Reminder</th></tr></thead>
+      <tbody>{% for i in items %}<tr class="link" data-href="{% url 'device' i.device.pk %}">
+        <td style="white-space:nowrap" class="{% if i.due < today %}faint{% endif %}">{{ i.due|date:"M j, Y" }}<div class="faint small">{% if i.days < 0 %}{{ i.ago }} day{{ i.ago|pluralize }} ago{% elif i.days == 0 %}today{% else %}in {{ i.days }} day{{ i.days|pluralize }}{% endif %}</div></td>
+        <td>{{ i.label }}</td>
+        <td class="strong"><div class="hostcell"><span class="devicon"><svg class="i"><use href="#i-{{ i.device|devicon }}"/></svg></span>
+          <div><a href="{% url 'device' i.device.pk %}">{{ i.device.hostname }}</a><div class="faint" style="font-size:12px;font-weight:400">{{ i.device.asset_type|default:"Unclassified" }}{% if i.device.model %} · {{ i.device.model }}{% endif %}</div></div></div></td>
+        <td>{% if i.device.primary_user %}<a class="link" href="{% url 'person' i.device.primary_user_id %}">{{ i.device.primary_user }}</a>{% else %}<span class="faint">—</span>{% endif %}</td>
+        <td style="white-space:nowrap">{% if i.reminder.ticket_id %}<a class="link" href="{% url 'ticket' i.reminder.ticket_id %}">#{{ i.reminder.ticket_id }}</a>{% elif i.reminder %}<span class="faint">sent</span>{% elif i.due >= today %}<span class="faint">{{ i.remind_on|date:"M j" }}</span>{% else %}<span class="faint">—</span>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5"><div class="empty"><svg class="i"><use href="#i-check"/></svg><div>{{ empty }}</div></div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

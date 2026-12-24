@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load reports %}
+{% block title %}{{ report.title }} · Reports · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs" style="margin-bottom:8px"><a href="{% url 'reports' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Reports</a></div>
+  <div class="page-head">
+    <h1>{{ report.title }}</h1>
+    <span class="sub">{{ rows|length }} row{{ rows|length|pluralize }}{% if flagged %} · {{ flagged }} {{ report.flagged_label }}{% endif %}</span>
+    <div class="spacer"></div>
+    <a class="btn" href="?{% if request.GET.urlencode %}{{ request.GET.urlencode }}&amp;{% endif %}format=xlsx"><svg class="i"><use href="#i-download"/></svg>Excel</a>
+    <a class="btn" href="?{% if request.GET.urlencode %}{{ request.GET.urlencode }}&amp;{% endif %}format=pdf"><svg class="i"><use href="#i-download"/></svg>PDF</a>
+  </div>
+  <p class="report-desc">{{ report.description }}{% if report.note %} <span class="faint">{{ report.note }}</span>{% endif %}</p>
+
+  {% if report.search %}
+  <form class="card report-params" method="get">
+    <div class="param-row">
+      <label style="flex:1">Search <input type="search" name="q" value="{{ params.q }}" placeholder="e.g. ink cartridge, Scot Mailing, IXINK357" autofocus style="width:100%"></label>
+      <button class="btn primary">Search</button>{% if params.q %}<a class="btn ghost" href="?">Clear</a>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+  {% if report.type_filter %}
+  <div class="chips">
+    <a class="chip {% if not params.type %}on{% endif %}" href="?">All types</a>
+    {% for t in types %}<a class="chip {% if params.type == t %}on{% endif %}" href="?type={{ t.pk }}">{{ t }} <span class="faint">{{ t.replace_years }} yr</span></a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if summary %}{% include "reports/_plan.html" %}{% endif %}
+  {% if report.scoped %}
+  <div class="chips">
+    <a class="chip {% if params.scope == 'active' %}on{% endif %}" href="?scope=active">Seen in the last {{ active_days }} days</a>
+    <a class="chip {% if params.scope == 'all' %}on{% endif %}" href="?scope=all">Everything not retired</a>
+  </div>
+  {% endif %}
+  {% if report.date_range %}
+  <form class="card report-params" method="get">
+    <div class="chips">
+      {% for p in params.presets %}<a class="chip {% if p.start == params.start and p.end == params.end %}on{% endif %}" href="?start={{ p.start|date:'Y-m-d' }}&amp;end={{ p.end|date:'Y-m-d' }}&amp;category={{ params.category.pk|default:'' }}">{{ p.label }}</a>{% endfor %}
+    </div>
+    <div class="param-row">
+      <label>Created from <input type="date" name="start" value="{{ params.start|date:'Y-m-d' }}"></label>
+      <label>to <input type="date" name="end" value="{{ params.end|date:'Y-m-d' }}"></label>
+      <label>Category <select name="category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.pk }}" {% if params.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <button class="btn primary">Run</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% include "reports/_table.html" %}
+</div>
+{% endblock %}

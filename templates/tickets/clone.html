@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Clone #{{ source.pk }} · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>Clone #{{ source.pk }}</h1></div>
+  <form class="card form-card" method="post">
+    {% csrf_token %}
+    <div class="parent-banner"><svg class="i"><use href="#i-layers"/></svg><span>Copies <a class="link" href="{% url 'ticket' source.pk %}">#{{ source.pk }} {{ source.summary }}</a> as new open tickets: description, requester, category, priority and linked devices. Comments and history stay behind.</span></div>
+    <div class="form-row">
+      <label class="field" for="summary">Summary</label>
+      <input id="summary" name="summary" maxlength="255" required value="{{ summary }}" autofocus>
+    </div>
+    <div class="form-row">
+      <label class="field">Assign to</label>
+        <select name="assignee" style="max-width:320px"><option value="">Same as before{% if source.assignee %} ({{ source.assignee }}){% endif %}</option>{% for t in techs %}<option value="{{ t.pk }}">{{ t }}</option>{% endfor %}</select>
+    </div>
+    {% if subtickets %}
+    <div class="form-row">
+      <label class="field"><input type="checkbox" name="subtickets" checked> Also copy the {{ subtickets|length }} sub-ticket{{ subtickets|length|pluralize }}</label>
+      <ul class="clone-list">
+        {% for s, renamed in subtickets %}<li><span class="was" title="{{ s.summary }}">#{{ s.pk }} {{ s.summary }}</span><span class="faint">→</span><span class="now {% if renamed != s.summary %}changed{% endif %}" title="{{ renamed }}">{{ renamed }}</span></li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <a class="btn ghost" href="{% url 'ticket' source.pk %}">Cancel</a>
+      <button class="btn primary"><svg class="i"><use href="#i-layers"/></svg>Create copy</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{# The sort menu; re-sent out of band when a column header changes the sort, so the menu and the search keep it. #}
+<select name="sort" id="queue-sort" style="width:auto" hx-get="{% url 'queue' %}" hx-target="#queue-results" hx-push-url="true"
+        hx-include="[name=q],[name=view]" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <option value="-updated_at" {% if sort == '-updated_at' %}selected{% endif %}>Recently updated</option>
+  <option value="-created_at" {% if sort == '-created_at' %}selected{% endif %}>Newest</option>
+  <option value="created_at" {% if sort == 'created_at' %}selected{% endif %}>Oldest</option>
+  <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Priority</option>
+  {% if sort != "-updated_at" and sort != "-created_at" and sort != "created_at" and sort != "priority" %}<option value="{{ sort }}" selected>Column sort</option>{% endif %}
+</select>

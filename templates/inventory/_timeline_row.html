@@ -1,0 +1,2 @@
+<tr class="tl-{{ r.state }}"><td class="tl-when" data-sort="{{ r.at|date:'c' }}" title="{{ r.at|date:'M j, Y g:i:s A' }}">{{ r.at|date:"D M j, g:i A" }}</td>
+  <td class="tl-what"><span class="pill {{ r.pill }}">{{ r.label }}</span></td><td class="tl-detail"{% if r.raw %} title="{{ r.raw }}"{% endif %}>{{ r.detail }}</td></tr>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>Recovery codes</h1>{% if new %}<span class="sub">two-factor sign-in is on</span>{% endif %}</div>
+  <div class="card form-card two-factor">
+    <p><b>Save these now: they're shown only this once.</b> Each one signs you in once instead of a code, if your phone is lost.
+      Keep them in your password manager or print them. Any older recovery codes no longer work.</p>
+    <pre class="two-factor-codes" id="recovery-codes">{% for c in codes %}{{ c }}
+{% endfor %}</pre>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn" data-copy="#recovery-codes">Copy</button>
+      <button type="button" class="btn" data-print>Print</button>
+      <a class="btn primary" href="{% if done %}{{ done }}{% else %}{% url 'settings' %}{% endif %}">Done</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

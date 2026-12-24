@@ -1,0 +1,13 @@
+# Old Spiceworks agents talk to <their name>:62443 and accept any certificate, so Caddy's
+# internal CA is fine here. Only their endpoints are served.
+{$LEGACY_HOSTNAME}:62443 {
+	tls internal
+	@legacy {
+		path /dataloader/*
+		client_ip {$LEGACY_FROM}
+	}
+	handle @legacy {
+		import app
+	}
+	respond 404
+}

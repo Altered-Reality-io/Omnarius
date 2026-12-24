@@ -1,0 +1,14 @@
+{% if password %}
+<div class="rk-revealed" data-hide-after="60">
+  <code class="rk-password">{{ password }}</code>
+  <button type="button" class="btn" data-copy>Copy</button>
+  <span class="faint small rk-timer">hides in 60s</span>
+</div>
+{% else %}
+<form class="rk-form" hx-post="{% url 'recovery_key_reveal' key.pk %}" hx-target="#rk-{{ key.pk }}" hx-swap="innerHTML">{% csrf_token %}
+  <input type="password" name="passphrase" placeholder="Vault passphrase" autocomplete="off" required autofocus>
+  <input name="reason" placeholder="Why? (ticket #)" maxlength="255" required value="{{ reason }}">
+  <button class="btn"><svg class="i"><use href="#i-lock"/></svg>Reveal</button>
+  <div class="rk-error">{{ error }}</div>
+</form>
+{% endif %}

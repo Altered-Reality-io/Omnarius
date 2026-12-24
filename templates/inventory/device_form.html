@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if device %}Edit {{ device.hostname }}{% else %}New asset{% endif %} · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs"><a href="{% if device %}{% url 'device' device.pk %}{% else %}{% url 'devices' %}{% endif %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> {% if device %}{{ device.hostname }}{% else %}Assets{% endif %}</a></div>
+  <div class="page-head"><h1>{% if device %}Edit {{ device.hostname }}{% else %}New asset{% endif %}</h1>{% if source %}<span class="sub">a copy of <a class="link" href="{% url 'device' source.pk %}">{{ source.hostname }}</a></span>{% endif %}</div>
+  <form class="card form-card settings" method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+    {% if source %}<p class="faint small" style="margin:0 0 14px">Copied: type, status, make and model, location, purchase details and your own fields. Fill in what makes this one different: its name, serial number and tag, and who has it.</p>{% endif %}
+    {% if device.last_seen_at %}<p class="faint small" style="margin:0 0 14px">This asset reports through an agent: its name, make, model, serial, OS and network fields are updated at each report. Everything else here is yours.</p>{% endif %}
+
+    <div class="section-title" style="margin-top:0">Asset</div>
+    <div class="settings-grid">
+      {% include "inventory/_field.html" with field=form.hostname %}
+      {% include "inventory/_field.html" with field=form.asset_type %}
+      {% include "inventory/_field.html" with field=form.status %}
+      {% include "inventory/_field.html" with field=form.manufacturer %}
+      {% include "inventory/_field.html" with field=form.model %}
+      {% include "inventory/_field.html" with field=form.serial_number %}
+      {% include "inventory/_field.html" with field=form.asset_tag %}
+    </div>
+
+    <div class="section-title">Where and who</div>
+    <div class="settings-grid">
+      {% include "inventory/_field.html" with field=form.owner %}
+      {% include "inventory/_field.html" with field=form.site %}
+      {% include "inventory/_field.html" with field=form.location %}
+      {% include "inventory/_field.html" with field=form.ip_address show="computer network" %}
+      {% include "inventory/_field.html" with field=form.mac_address show="computer network" %}
+    </div>
+
+    {% with custom=form.custom_bound_fields %}{% if custom %}
+    <div class="section-title" data-custom-title>More</div>
+    <div class="settings-grid">
+      {% for field in custom %}<div class="form-row" data-types="{{ field.field.type_ids }}"><label class="field" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<p class="faint small" style="margin:4px 0 0">{{ field.help_text }}</p>{% endif %}{% for e in field.errors %}<p class="form-error">{{ e }}</p>{% endfor %}</div>{% endfor %}
+    </div>{% endif %}{% endwith %}
+
+    <div class="section-title">Purchase</div>
+    <div class="settings-grid">
+      {% include "inventory/_field.html" with field=form.purchase_date %}
+      {% include "inventory/_field.html" with field=form.purchase_price %}
+      {% include "inventory/_field.html" with field=form.purchase_order %}
+      {% include "inventory/_field.html" with field=form.warranty_expires %}
+    </div>
+    <p class="faint small" style="margin:-6px 0 14px">Invoices and quotes go on the asset page under Files{% if not device %}, after saving{% endif %}.</p>
+
+    {% include "inventory/_field.html" with field=form.notes %}
+    {% if device %}
+    <div class="section-title">Retirement</div>
+    <label class="check-row">{{ form.retired }} {{ form.retired.label }}</label>
+    <div class="settings-grid">
+      {% include "inventory/_field.html" with field=form.retired_at %}
+      {% include "inventory/_field.html" with field=form.retired_notes %}
+    </div>
+    {% endif %}
+
+    <datalist id="people">{% for p in people %}<option value="{{ p }} <{{ p.email }}>"></option>{% endfor %}</datalist>
+    <datalist id="location-details">{% for t in location_details %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+    {% for key, values in custom_suggestions.items %}<datalist id="list-{{ key }}">{% for t in values %}<option value="{{ t }}"></option>{% endfor %}</datalist>{% endfor %}
+
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:20px">
+      <a class="btn ghost" href="{% if device %}{% url 'device' device.pk %}{% else %}{% url 'devices' %}{% endif %}">Cancel</a>
+      {# Enter submits with the first button, so the plain one comes first; order puts it last on screen. #}
+      <button class="btn primary" style="order:3">{% if device %}Save{% else %}<svg class="i"><use href="#i-plus"/></svg>Add asset{% endif %}</button>
+      {% if not device %}<button class="btn" name="again" value="1" style="order:2" title="Add this one, then start the next from it">Add and copy again</button>{% endif %}
+    </div>
+  </form>
+  {{ categories|json_script:"type-categories" }}
+  <script src="{% static 'device-form.js' %}" defer></script>
+
+  {% if device and user.is_admin %}
+  <div class="card form-card danger-zone">
+    <div class="section-title" style="margin-top:0">Delete asset</div>
+    {% if delete_blockers %}
+    <p class="faint small">Can't delete: it has {{ delete_blockers|join:", " }}. Retire it instead, so the history stays.</p>
+    {% else %}
+    <p class="faint small">Only for records that were never a real asset: scanner junk, duplicates, typos. Removes it for good, with its disks, adapters and software list. Anything real gets retired instead, so its history stays.</p>
+    <form method="post" action="{% url 'device_delete' device.pk %}" class="delete-row">
+      {% csrf_token %}
+      <input name="confirm" placeholder="Type {{ device.hostname }} to confirm" autocomplete="off" required>
+      <button class="btn danger">Delete asset</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

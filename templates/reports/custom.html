@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{{ name|default:"Custom report" }} · Reports · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs" style="margin-bottom:8px"><a href="{% url 'reports' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Reports</a></div>
+  <form method="post" id="builder" action="{% if saved %}{% url 'custom_report' saved.pk %}{% else %}{% url 'custom_report_new' %}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="spec" id="spec-input">
+    <div class="page-head">
+      <input class="title-input" name="name" value="{{ name }}" placeholder="Untitled report" maxlength="120" aria-label="Report name">
+      <div class="spacer"></div>
+      {# Save first, so Enter in a field saves; order puts it last on screen. #}
+      {% if can_change %}<button class="btn primary" name="action" value="save" style="order:3"><svg class="i"><use href="#i-check"/></svg>Save</button>
+      {% if saved %}<button class="btn ghost" name="action" value="delete" data-confirm="Delete this saved report?" style="order:1">Delete</button>
+      <button class="btn" name="action" value="save_as" style="order:2">Save as new</button>{% endif %}
+      {% else %}{# someone else's: only its maker or an admin changes it #}
+      <button class="btn primary" name="action" value="save_as" style="order:2" title="{{ saved.created_by|default:'An admin' }}'s report: save your own copy"><svg class="i"><use href="#i-check"/></svg>Save as new</button>{% endif %}
+    </div>
+    <input class="desc-input" name="description" value="{{ description }}" placeholder="Description (optional): what this report is for" maxlength="255">
+
+    <div class="card builder">
+      <div class="b-line">
+        <span>Show</span>
+        <select id="b-source"></select>
+        <span>that match</span>
+        <select id="b-match"><option value="all">all</option><option value="any">any</option></select>
+        <span>of these filters:</span>
+      </div>
+      <div id="b-filters"></div>
+      <button type="button" class="btn ghost b-add" id="b-add-filter"><svg class="i"><use href="#i-plus"/></svg>Add filter</button>
+
+      <div class="b-section">Columns <span class="faint small">drag to reorder</span></div>
+      <div class="b-columns" id="b-columns"></div>
+      <div class="b-line">
+        <select id="b-add-column"><option value="">+ Add column…</option></select>
+        <span class="b-gap"></span>
+        <span>Sort by</span>
+        <select id="b-sort"></select>
+        <select id="b-desc"><option value="">ascending</option><option value="1">descending</option></select>
+      </div>
+
+      <div class="b-actions">
+        <button class="btn primary" name="action" value="run"><svg class="i"><use href="#i-search"/></svg>Run</button>
+        <button class="btn" name="format" value="xlsx"><svg class="i"><use href="#i-download"/></svg>Excel</button>
+        <button class="btn" name="format" value="pdf"><svg class="i"><use href="#i-download"/></svg>PDF</button>
+        <span class="faint small">{{ rows|length }} row{{ rows|length|pluralize }}{% if truncated %} (first {{ max_rows }} only; add a filter){% endif %}</span>
+      </div>
+    </div>
+  </form>
+
+  <p class="report-desc" style="margin-top:14px">{{ summary }}</p>
+  {% include "reports/_table.html" %}
+</div>
+{{ meta|json_script:"builder-meta" }}
+{{ spec|json_script:"builder-spec" }}
+<script src="{% static 'report-builder.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% load reports %}<!doctype html>
+<html><head><meta charset="utf-8"><title>{{ report.title }}</title>
+<style>
+  @page { size: letter landscape; margin: 14mm 12mm 16mm;
+          @bottom-left { content: "{{ footer }}"; font: 8pt sans-serif; color: #888; }
+          @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt sans-serif; color: #888; } }
+  body { font-family: "Inter", "DejaVu Sans", sans-serif; font-size: 8.5pt; color: #1d1f2b; }
+  h1 { font-size: 16pt; margin: 0 0 2pt; }
+  .sub { color: #666; margin: 0 0 4pt; }
+  .desc { color: #444; margin: 0 0 10pt; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  th { background: #3b3f5c; color: #fff; text-align: left; padding: 4pt 5pt; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  td { padding: 4pt 5pt; border-bottom: .5pt solid #ddd; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  tr.st-warn td { background: #fff7e0; }
+  tr.st-bad td { background: #fde8e7; }
+  td.k-long { white-space: normal; }
+  table.plan { width: auto; margin-bottom: 12pt; }
+  td.k-money, td.k-int, td.k-num, td.k-pct, td.k-bytes { text-align: right; white-space: nowrap; }
+  td.k-date { white-space: nowrap; }
+  .indent { padding-left: 10pt; }
+  .indent::before { content: "↳ "; color: #999; }
+</style></head>
+<body>
+  <h1>{{ report.title }}</h1>
+  <p class="sub">{{ subtitle }} · {{ rows|length }} row{{ rows|length|pluralize }}</p>
+  <p class="desc">{{ report.description }}{% if report.note %} {{ report.note }}{% endif %}</p>
+  {% if summary %}{% load humanize %}
+  <table class="plan">
+    <thead><tr><th>Replacement plan</th><th>Assets</th><th>Estimated cost</th><th>By type</th></tr></thead>
+    <tbody>{% for b in summary.buckets %}<tr><td>{{ b.label }}</td><td class="k-int">{{ b.count }}</td><td class="k-int">{% if b.priced %}{% if b.guessed or b.unpriced %}~{% endif %}${{ b.cost|intcomma }}{% if b.unpriced %} ({{ b.unpriced }} unpriced){% endif %}{% else %}—{% endif %}</td><td>{% for t, n in b.types %}{{ n }} {{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if summary.unknown %}<p class="desc">{{ summary.unknown }} asset{{ summary.unknown|pluralize }} without a purchase date {{ summary.unknown|pluralize:"isn't,aren't" }} counted.</p>{% endif %}
+  {% endif %}
+  <table>
+    <thead><tr>{% for c in report.columns %}<th>{{ c.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}<tr class="st-{{ row.row_state|default:'none' }}">{% for c in report.columns %}<td class="k-{{ c.kind }}">{% if forloop.first and row.row_indent %}<span class="indent">{{ row|cell:c }}</span>{% else %}{{ row|cell:c }}{% endif %}</td>{% endfor %}</tr>
+      {% empty %}<tr><td colspan="{{ report.columns|length }}">Nothing to report.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</body></html>

@@ -1,0 +1,2 @@
+# Caddy's own CA: PCs must trust it (or agents pin it with CertSha256).
+tls internal

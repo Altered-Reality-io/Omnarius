@@ -1,0 +1,8 @@
+# Old Spiceworks agents on the main name, from HELPDESK_LEGACY_ALLOW only (default private).
+@legacy {
+	path /dataloader/*
+	client_ip {$LEGACY_FROM}
+}
+handle @legacy {
+	import app
+}

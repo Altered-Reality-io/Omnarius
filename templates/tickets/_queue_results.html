@@ -1,0 +1,37 @@
+{% load helpdesk humanize %}
+{% if partial %}<h1 id="queue-title" hx-swap-oob="true">{{ title }}</h1><span class="sub" id="queue-total" hx-swap-oob="true">{{ page.paginator.count }} ticket{{ page.paginator.count|pluralize }}</span>{% include "tickets/_sort_select.html" with oob=True %}<input type="hidden" name="sort" id="queue-sort-q" value="{{ sort }}" hx-swap-oob="true">{% endif %}
+<div class="card list">
+  <div class="list-head">
+    <span></span><span class="id">{% sort_link "#" "id" "queue-results" "desc" %}</span><span>{% sort_link "Ticket" "summary" "queue-results" %}</span><span class="st2">{% sort_link "Status" "status" "queue-results" %}</span>
+    <span class="who">{% sort_link "Assignee" "assignee" "queue-results" %}</span><span class="cat">{% sort_link "Category" "category" "queue-results" %}</span><span class="rep"></span><span class="when">{% sort_link "Updated" "updated_at" "queue-results" "desc" %}</span>
+  </div>
+  {% for t in page %}
+  <a class="row p{{ t.priority }} {{ t.status }}" href="{% url 'ticket' t.pk %}" data-href="{% url 'ticket' t.pk %}">
+    <span class="stripe"></span>
+    <span class="id">#{{ t.pk }}</span>
+    <span class="subj">
+      <b>{{ t.summary }}{% if t.subs %}<span class="sub-badge {% if t.subs_done == t.subs %}done{% endif %}" title="{{ t.subs_done }} of {{ t.subs }} sub-tickets closed"><svg class="i"><use href="#i-branch"/></svg>{{ t.subs_done }}/{{ t.subs }}</span>{% endif %}</b>
+      <span>{% if t.parent_id %}↳ sub-ticket of #{{ t.parent_id }} · {% endif %}{% if t.priority == 1 %}<span class="prio p1">High</span> · {% endif %}{% if t.requester %}{{ t.requester }}{% elif t.source == "reminder" %}Reminder{% elif t.source == "security" %}Security alert{% elif t.source == "schedule" %}Recurring{% else %}Unknown requester{% endif %} · opened {{ t.created_at|naturaltime }}</span>
+    </span>
+    <span><span class="pill {{ t.status }}">{{ t.get_status_display }}</span></span>
+    <span class="who">
+      {% if t.assignee %}<span class="av" style="--h:{{ t.assignee|hue }}">{{ t.assignee|initials }}</span><span>{{ t.assignee }}</span>
+      {% else %}<span class="av none">–</span><span class="faint">Unassigned</span>{% endif %}
+    </span>
+    <span class="cat">{% if t.category %}<span class="tag">{{ t.category }}</span>{% endif %}</span>
+    <span class="replies">{% if t.replies %}<svg class="i" style="width:14px;height:14px"><use href="#i-msg"/></svg>{{ t.replies }}{% endif %}</span>
+    <span class="when" title="{{ t.updated_at }}">{{ t.updated_at|ago }}</span>
+  </a>
+  {% empty %}
+  <div class="empty"><svg class="i"><use href="#i-inbox"/></svg><div>{% if search %}Nothing matches “{{ search }}”.{% else %}Nothing here. Nice.{% endif %}</div></div>
+  {% endfor %}
+</div>
+{% if page.paginator.num_pages > 1 %}
+<div class="pager">
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  <span class="btns">
+    {% if page.has_previous %}<a class="btn" hx-get="{% query page=page.previous_page_number %}" hx-target="#queue-results" hx-push-url="true" href="{% query page=page.previous_page_number %}">Previous</a>{% endif %}
+    {% if page.has_next %}<a class="btn" hx-get="{% query page=page.next_page_number %}" hx-target="#queue-results" hx-push-url="true" href="{% query page=page.next_page_number %}">Next</a>{% endif %}
+  </span>
+</div>
+{% endif %}

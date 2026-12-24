@@ -1,0 +1,17 @@
+{% if events %}
+<details class="section fold" id="history" data-fold="history">
+  <summary><h2>History <span class="faint">{{ events|length }} · assignments, attachments, type, status, location</span></h2></summary>
+  <div class="card history"><table class="grid"><tbody>
+    {% for e in events %}<tr>
+      <td style="white-space:nowrap" data-sort="{{ e.at|date:'c' }}">{{ e.at|date:"M j, Y" }}<div class="faint small">{{ e.at|date:"g:i A" }}</div></td>
+      <td>{% if e.device_id != device.pk %}<a class="link" href="{% url 'device' e.device_id %}">{{ e.device }}</a> {% if e.kind == "attached" %}attached{% else %}detached{% endif %}
+        {% elif e.kind == "assigned" %}Assigned to {% if e.person_id %}<a class="link" href="{% url 'person' e.person_id %}">{{ e.person }}</a>{% else %}a removed user{% endif %}
+        {% elif e.kind == "attached" %}Attached to {% if e.other %}<a class="link" href="{% url 'device' e.other_id %}">{{ e.other }}</a>{% else %}a deleted asset{% endif %}
+        {% elif e.kind == "detached" %}Detached from {% if e.other %}<a class="link" href="{% url 'device' e.other_id %}">{{ e.other }}</a>{% else %}a deleted asset{% endif %}
+        {% else %}{{ e.get_kind_display }}{% endif %}
+        {% if e.detail %}<span class="faint"> · {{ e.detail }}</span>{% endif %}</td>
+      <td class="faint" style="text-align:right">{{ e.by|default:"" }}</td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+</details>
+{% endif %}

@@ -1,0 +1,85 @@
+# Production stack: one small Debian VM. Runbook: deploy/README.md
+#   docker compose pull && docker compose up -d     ready-made images (OMNARIUS_VERSION in .env)
+#   docker compose up -d --build                    or build them here from this checkout
+name: helpdesk
+
+x-app: &app
+  build: .
+  image: ${OMNARIUS_IMAGE:-ghcr.io/altered-reality-io/omnarius}:${OMNARIUS_VERSION:-latest}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    HELPDESK_DB_HOST: db
+    HELPDESK_DB_PORT: "5432"
+    HELPDESK_MAIL_CERT: /secrets/graph-app.pem
+    HELPDESK_MAIL_KEY: /secrets/graph-app.key
+    CF_API_TOKEN: ""  # the proxy's alone
+  volumes:
+    - media:/data/media
+    - ./secrets:/secrets:ro
+    - ./.git:/repo-git:ro  # so the app can tell if the checkout is newer than what's running
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: helpdesk
+      POSTGRES_USER: helpdesk
+      POSTGRES_PASSWORD: ${HELPDESK_DB_PASSWORD:?set HELPDESK_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U helpdesk -d helpdesk"]
+      interval: 10s
+      retries: 10
+
+  app:
+    <<: *app
+    command: ["web"]
+    healthcheck:
+      test: ["CMD", "python", "/app/docker/healthcheck.py"]
+      interval: 30s
+      start_period: 60s
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      app:
+        condition: service_healthy  # migrations have run
+
+  proxy:
+    build: docker/caddy
+    image: ${OMNARIUS_IMAGE:-ghcr.io/altered-reality-io/omnarius}-proxy:${OMNARIUS_VERSION:-latest}
+    restart: unless-stopped
+    # Only what the Caddyfile reads (from .env): the proxy faces the network, so it gets
+    # no app secrets.
+    environment:
+      HELPDESK_HOSTNAME: ${HELPDESK_HOSTNAME:?set HELPDESK_HOSTNAME in .env}
+      HELPDESK_TLS_MODE: ${HELPDESK_TLS_MODE:-}
+      HELPDESK_TLS: ${HELPDESK_TLS:-}
+      HELPDESK_TRUSTED_PROXIES: ${HELPDESK_TRUSTED_PROXIES:-}
+      HELPDESK_LEGACY_ALLOW: ${HELPDESK_LEGACY_ALLOW:-}
+      LEGACY_HOSTNAME: ${LEGACY_HOSTNAME:-}
+      CF_API_TOKEN: ${CF_API_TOKEN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "62443:62443"  # old Spiceworks agents: served only when LEGACY_HOSTNAME is set
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

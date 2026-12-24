@@ -1,0 +1,58 @@
+# Every push and pull request: the whole test suite on Postgres and on SQLite, and a check
+# that no model change is missing its migration.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: helpdesk
+          POSTGRES_PASSWORD: helpdesk
+          POSTGRES_DB: helpdesk
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U helpdesk"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      HELPDESK_DEBUG: "1"
+      HELPDESK_DB_HOST: localhost
+      HELPDESK_DB_PORT: "5432"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: System libraries for PDF reports (WeasyPrint)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b \
+            fonts-dejavu-core fonts-liberation
+
+      - uses: astral-sh/setup-uv@v6  # uv then installs the Python in .python-version
+
+      - run: uv sync --frozen
+
+      - name: Migrations are complete
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: Tests on Postgres
+        run: uv run python manage.py test
+
+      - name: Tests on SQLite
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings_sqlite
+          HELPDESK_SQLITE_PATH: ${{ runner.temp }}/ci.sqlite3
+        run: uv run python manage.py test

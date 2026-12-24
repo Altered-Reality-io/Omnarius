@@ -1,0 +1,44 @@
+# Internal only by default: the helpdesk name resolves to this VM on the office network.
+#   /api/agent/*    -> any client that can reach it (our agent: token + approval)
+#   /dataloader/*   -> old Spiceworks agents, only if LEGACY_HOSTNAME is set, and only from
+#                      HELPDESK_LEGACY_ALLOW (default private addresses)
+#   everything else (the tech UI) -> private/LAN addresses only
+#
+# The certificate comes from HELPDESK_TLS_MODE in .env (see deploy/README.md):
+#   cloudflare  Let's Encrypt over Cloudflare DNS (needs CF_API_TOKEN; nothing exposed)
+#   acme        Let's Encrypt the usual way (ports 80/443 reachable from the internet)
+#   internal    Caddy's own CA (the default)
+#   files       deploy/certs/cert.pem + key.pem (e.g. from your internal CA)
+#   proxy       plain HTTP behind your own reverse proxy
+# The parts that differ are in docker/caddy/modes/; this file stays the same.
+{
+	import /etc/caddy/modes/global-{$TLS_MODE}.caddy
+}
+
+# The app reads the client from the last X-Forwarded-For hop: give it exactly the client
+# Caddy worked out (the real one even behind your own proxy, in proxy mode).
+(app) {
+	reverse_proxy app:8000 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
+{$SITE_ADDRESS} {
+	import /etc/caddy/modes/tls-{$TLS_MODE}.caddy
+	encode zstd gzip
+
+	@agents path /api/agent/*
+	handle @agents {
+		import app
+	}
+	import /etc/caddy/modes/legacy-site-{$LEGACY}.caddy
+
+	@lan client_ip private_ranges
+	handle @lan {
+		import app
+	}
+
+	respond "Not available from outside the office" 403
+}
+
+import /etc/caddy/modes/legacy-{$LEGACY}.caddy

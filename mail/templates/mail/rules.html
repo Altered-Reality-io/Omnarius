@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Email rules · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  {% include "mail/_head.html" %}
+  <p class="faint mail-help">Checked top to bottom; the first match wins. Each filled-in field must match: plain text means “contains”, <code>re:</code> means a regular expression.
+    Mail from {{ mailbox }} itself and replies on a ticket (the <code>[#1234]</code> tag or the same conversation) are handled before the rules. No match → Triage.
+    {% if user.is_staff %}<a href="{% url 'admin:mail_mailrule_changelist' %}">Edit rules</a>{% endif %}</p>
+  <div class="card" style="overflow-x:auto">
+    <table class="grid mail-table">
+      <thead><tr><th>#</th><th>Rule</th><th>From</th><th>Subject</th><th>Body</th><th>Action</th><th>Folder</th><th style="text-align:right">Hits</th></tr></thead>
+      <tbody>
+      {% for r in items %}
+        <tr class="{% if not r.enabled %}faint{% endif %}">
+          <td class="mono small">{{ r.order }}</td>
+          <td><div class="strong">{% if user.is_staff %}<a href="{% url 'admin:mail_mailrule_change' r.pk %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</div>{% if r.note %}<div class="faint small">{{ r.note }}</div>{% endif %}{% if not r.enabled %}<span class="tag">disabled</span>{% endif %}</td>
+          <td class="mono small">{{ r.sender|default:"" }}</td>
+          <td class="mono small">{{ r.subject|default:"" }}</td>
+          <td class="mono small">{{ r.body|default:"" }}</td>
+          <td style="white-space:nowrap"><span class="tag mail-{{ r.action }}">{{ r.get_action_display }}</span>{% if r.category %}<div class="faint small">{{ r.category }}</div>{% endif %}</td>
+          <td class="small">{% if r.action == "triage" %}<span class="faint">stays in Inbox</span>{% else %}{{ r.folder|default:done_folder }}{% if on_close and r.action != "file" %} <span class="faint">when the ticket closes</span>{% endif %}{% endif %}</td>
+          <td class="mono" style="text-align:right">{{ r.hits }}</td>
+        </tr>
+      {% endfor %}
+        <tr class="faint" data-pin><td></td><td>Anything else</td><td></td><td></td><td></td><td><span class="tag mail-triage">Triage (a tech decides)</span></td><td class="small">stays in Inbox</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

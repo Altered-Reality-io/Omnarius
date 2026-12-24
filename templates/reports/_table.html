@@ -1,0 +1,16 @@
+{% load reports %}<div class="card" style="overflow-x:auto">
+    <table class="grid report-table">
+      <thead><tr>{% for c in report.columns %}<th class="k-{{ c.kind }}">{{ c.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="st-{{ row.row_state|default:'none' }}"{% if row.row_indent %} data-child{% endif %}>
+          {% for c in report.columns %}
+          <td class="k-{{ c.kind }}" data-sort="{{ row|sortkey:c }}">{% if forloop.first and row.row_url %}<a class="link{% if row.row_indent %} indent{% endif %}" href="{{ row.row_url }}">{% endif %}{% if c.kind == 'state' %}<span class="pill-state {{ row.row_state }}">{{ row|cell:c }}</span>{% else %}{{ row|cell:c }}{% endif %}{% if forloop.first and row.row_url %}</a>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ report.columns|length }}"><div class="empty"><svg class="i"><use href="#i-check"/></svg><div>Nothing to report.</div></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+</div>

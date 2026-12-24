@@ -1,0 +1,3 @@
+{% load helpdesk %}{% for d in devices %}<div class="dev"><a href="{% url 'device' d.pk %}"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg><span class="t">{{ d.hostname }}</span><span class="faint" style="font-size:12px">{{ d.primary_user|default:d.current_user|default:d.model }}</span></a>
+  <form method="post" action="{% url 'ticket_device' ticket.pk %}">{% csrf_token %}<input type="hidden" name="device" value="{{ d.pk }}"><button class="btn" title="Link to this ticket">Link</button></form></div>
+{% empty %}{% if searched %}<p class="faint small" style="margin:4px 0">No matching device. <a class="link" href="{% url 'device_new' %}">Add one</a></p>{% endif %}{% endfor %}

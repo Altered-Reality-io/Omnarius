@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Recurring tickets · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1>Recurring tickets</h1><span class="sub">{{ schedules|length }} schedule{{ schedules|length|pluralize }}</span>
+    <div class="spacer"></div>
+    <a class="btn primary" href="{% url 'recurring_new' %}"><svg class="i"><use href="#i-plus"/></svg>New schedule</a>
+  </div>
+  <p class="faint small" style="margin:-6px 0 16px">A ticket that opens on its own, on a schedule: “Check the UPS battery” every 3 months, “Review admin accounts” every quarter.
+    Pick assets for it from an asset's page or by ticking them on Assets. They're checked once an hour.</p>
+  <div class="card" style="overflow-x:auto"><table class="grid">
+    <thead><tr><th>Ticket</th><th>How often</th><th>Next</th><th>Assets</th><th>Assigned to</th></tr></thead>
+    <tbody>{% for s in schedules %}<tr class="link{% if not s.enabled %} faint{% endif %}" data-href="{% url 'recurring_edit' s.pk %}">
+      <td class="strong"><a href="{% url 'recurring_edit' s.pk %}">{{ s.summary }}</a>{% if s.category %}<div class="faint small">{{ s.category }}</div>{% endif %}</td>
+      <td style="white-space:nowrap">{{ s.schedule }}{% if s.per_asset %}<div class="faint small">one per asset</div>{% endif %}</td>
+      <td style="white-space:nowrap">{% if s.enabled %}{{ s.next_on|date:"M j, Y" }}{% else %}<span class="faint">paused</span>{% endif %}</td>
+      <td>{{ s.asset_count|default:"—" }}</td>
+      <td>{{ s.assignee|default:"Unassigned" }}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty"><svg class="i"><use href="#i-clock"/></svg><div>No recurring tickets yet.</div></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

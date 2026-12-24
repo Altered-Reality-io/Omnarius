@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}{{ title }} · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1 id="queue-title">{{ title }}</h1>
+    <span class="sub" id="queue-total">{{ page.paginator.count }} ticket{{ page.paginator.count|pluralize }}</span>
+    <div class="spacer"></div>
+    <form class="search" hx-get="{% url 'queue' %}" hx-target="#queue-results" hx-push-url="true"
+          hx-trigger="input changed delay:250ms from:find input, submit" data-no-submit>
+      <svg class="i"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ search }}" placeholder="Search tickets, people, or #number" data-search autocomplete="off">
+      <input type="hidden" name="view" value="{{ view }}">
+      <input type="hidden" name="sort" id="queue-sort-q" value="{{ sort }}">
+      <kbd>/</kbd>
+    </form>
+    {% include "tickets/_sort_select.html" %}
+  </div>
+  <div id="queue-results">{% include "tickets/_queue_results.html" %}</div>
+  <p class="faint" style="font-size:12px;margin-top:14px"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> open · <kbd>/</kbd> search · <kbd>C</kbd> new ticket</p>
+</div>
+{% endblock %}

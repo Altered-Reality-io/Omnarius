@@ -1,0 +1,71 @@
+{% extends "inventory/print_base.html" %}{% load humanize %}
+{% block title %}{{ device.hostname }} spec sheet{% endblock %}
+{% block body_class %}sheet{% endblock %}
+{% block back %}{% url 'device' device.pk %}{% endblock %}
+{% block tools %}<a href="{% url 'device_labels' %}?device={{ device.pk }}">Print a label instead</a>{% endblock %}
+{% block content %}
+<main class="page-sheet">
+  <header>
+    <div>
+      <div class="kind">{{ device.asset_type|default:"Unclassified" }}{% if device.is_virtual %} · virtual{% endif %}{% if device.retired %} · RETIRED{% endif %}</div>
+      <h1>{{ device.hostname }}</h1>
+      {% if device.manufacturer or device.model %}<div class="model">{{ device.manufacturer }} {{ device.model }}</div>{% endif %}
+    </div>
+    {% if qr %}<figure class="qr">{{ qr }}<figcaption>Scan to open in Omnarius</figcaption></figure>{% endif %}
+  </header>
+
+  <section class="grid">
+    <dl>
+      <dt>Serial number</dt><dd class="mono">{{ device.serial_number|default:"—" }}</dd>
+      <dt>Asset tag</dt><dd class="mono">{{ device.asset_tag|default:"—" }}</dd>
+      <dt>Status</dt><dd>{{ device.status|default:"—" }}</dd>
+      <dt>Assigned to</dt><dd>{% if device.primary_user %}{{ device.primary_user }}{% if device.primary_user.email %}<span class="sub">{{ device.primary_user.email }}</span>{% endif %}{% else %}{{ device.current_user|default:"—" }}{% endif %}</dd>
+      <dt>Location</dt><dd>{{ device.site|default:"—" }}{% if device.location %}<span class="sub">{{ device.location }}</span>{% endif %}</dd>
+      {% if device.attached_to %}<dt>Goes with</dt><dd>{{ device.attached_to.hostname }} <span class="sub">{{ device.attached_to.asset_type|default:"" }}</span></dd>{% endif %}
+    </dl>
+    <dl>
+      <dt>Purchased</dt><dd>{{ device.purchase_date|date:"M j, Y"|default:"—" }}</dd>
+      <dt>Price</dt><dd>{% if device.purchase_price != None %}${{ device.purchase_price|intcomma }}{% else %}—{% endif %}</dd>
+      <dt>Purchase order</dt><dd class="mono">{{ device.purchase_order|default:"—" }}</dd>
+      <dt>Warranty ends</dt><dd>{{ device.warranty_expires|date:"M j, Y"|default:"—" }}</dd>
+      {% for name, value in custom %}<dt>{{ name }}</dt><dd>{% if value.year %}{{ value|date:"M j, Y" }}{% else %}{{ value }}{% endif %}</dd>{% endfor %}
+    </dl>
+  </section>
+
+  {% if device.is_computer %}
+  <h2>Hardware and software</h2>
+  <section class="grid">
+    <dl>
+      <dt>Operating system</dt><dd>{{ device.os_name|default:"—" }}{% if device.os_version %}<span class="sub">{{ device.os_version }}{% if device.os_build %} ({{ device.os_build }}){% endif %} {{ device.os_architecture }}</span>{% endif %}</dd>
+      <dt>Processor</dt><dd>{{ device.cpu|default:"—" }}{% if device.cpu_detail %}<span class="sub">{{ device.cpu_detail }}</span>{% endif %}</dd>
+      <dt>Memory</dt><dd>{% if device.memory_mb %}{% widthratio device.memory_mb 1024 1 %} GB{% else %}—{% endif %}</dd>
+      <dt>BIOS</dt><dd>{{ device.bios_version|default:"—" }}{% if device.bios_date %}<span class="sub">{{ device.bios_date|date:"M j, Y" }}</span>{% endif %}</dd>
+    </dl>
+    <dl>
+      <dt>Domain</dt><dd>{{ device.domain|default:"—" }}</dd>
+      <dt>IP address</dt><dd class="mono">{{ device.ip_address|default:"—" }}</dd>
+      <dt>MAC address</dt><dd class="mono">{{ device.mac_address|default:"—" }}</dd>
+      {% if disks %}<dt>Drives</dt><dd>{% for d in disks %}<span class="line">{{ d.name }} {% if d.size_bytes %}{{ d.size_bytes|filesizeformat }}{% endif %}{% if d.bitlocker %} · {% if d.name|slice:":1" == "/" %}encryption{% else %}BitLocker{% endif %} {{ d.bitlocker }}{% endif %}</span>{% endfor %}</dd>{% endif %}
+    </dl>
+  </section>
+  {% elif device.ip_address or device.mac_address %}
+  <h2>Network</h2>
+  <section class="grid"><dl>
+    <dt>IP address</dt><dd class="mono">{{ device.ip_address|default:"—" }}</dd>
+    <dt>MAC address</dt><dd class="mono">{{ device.mac_address|default:"—" }}</dd>
+  </dl></section>
+  {% endif %}
+
+  {% if attached %}
+  <h2>With it</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Type</th><th>Model</th><th>Serial</th></tr></thead>
+    <tbody>{% for a in attached %}<tr><td>{{ a.hostname }}</td><td>{{ a.asset_type|default:"—" }}</td><td>{{ a.manufacturer }} {{ a.model }}</td><td class="mono">{{ a.serial_number|default:"—" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if device.notes %}<h2>Notes</h2><p class="notes">{{ device.notes|linebreaksbr }}</p>{% endif %}
+
+  <footer>{{ url }} · printed {{ now|date:"M j, Y g:i A" }}</footer>
+</main>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}New ticket · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head"><h1>{% if parent %}New sub-ticket{% else %}New ticket{% endif %}</h1></div>
+  <form class="card form-card attach-zone" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if parent %}<input type="hidden" name="parent" value="{{ parent.pk }}">
+    <div class="parent-banner"><svg class="i"><use href="#i-branch"/></svg><span>Under <a class="link" href="{% url 'ticket' parent.pk %}">#{{ parent.pk }} {{ parent.summary }}</a>. Blank fields copy the parent.</span></div>{% endif %}
+    {% if devices and not parent %}{% for d in devices %}<input type="hidden" name="device" value="{{ d.pk }}">{% endfor %}
+    <div class="parent-banner"><svg class="i"><use href="#i-laptop"/></svg><span>{% if devices|length == 1 %}For device <a class="link" href="{% url 'device' devices.0.pk %}">{{ devices.0.hostname }}</a>; it gets linked to the ticket.{% else %}For {{ devices|length }} assets: {% for d in devices %}<a class="link" href="{% url 'device' d.pk %}">{{ d.hostname }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. They all get linked to the ticket.{% endif %}</span></div>{% endif %}
+    <div class="form-row">
+      <label class="field" for="requester">Requester</label>
+      <input id="requester" name="requester" list="people" value="{{ requester }}" placeholder="{% if parent %}Blank = {{ parent.requester|default:'you' }}{% elif owner %}Blank = {{ owner }}{% else %}Start typing a name or email (blank = you){% endif %}" autocomplete="off">
+      <datalist id="people">{% for p in people %}<option value="{{ p }} <{{ p.email }}>"></option>{% endfor %}</datalist>
+    </div>
+    <div class="form-row">
+      <label class="field" for="summary">Summary</label>
+      <input id="summary" name="summary" maxlength="255" required placeholder="What's going on?" value="{{ summary }}" autofocus>
+    </div>
+    <div class="form-row">
+      <label class="field" for="description">Details</label>
+      <textarea id="description" name="description" rows="8" placeholder="Error messages, what they tried, which machine...">{{ description }}</textarea>
+      <input type="file" name="files" multiple hidden class="attach-input">
+      <div class="new-attach">
+        <button type="button" class="btn ghost attach-btn" title="Attach files (or drop / paste them); up to 25 MB each"><svg class="i"><use href="#i-clip"/></svg>Attach files</button>
+        <div class="attach-list" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="drop-hint">Drop files to attach them to this ticket</div>
+    <div class="form-grid form-row">
+      <div><label class="field">Priority</label>
+        <select name="priority">{% for v, l in priorities %}<option value="{{ v }}" {% if chosen %}{% if chosen.priority == v|stringformat:"s" %}selected{% endif %}{% elif parent and parent.priority == v or not parent and v == 2 %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label class="field">Category</label>
+        <select name="category"><option value="">None</option>{% for c in categories %}<option value="{{ c.pk }}" {% if chosen %}{% if chosen.category == c.pk|stringformat:"s" %}selected{% endif %}{% elif parent.category_id == c.pk %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+      <div><label class="field">Assignee</label>
+        <select name="assignee"><option value="me" {% if chosen %}{% if chosen.assignee == "me" %}selected{% endif %}{% elif parent and parent.assignee == user %}selected{% endif %}>Me</option><option value="" {% if chosen %}{% if chosen.assignee == "" %}selected{% endif %}{% elif parent and not parent.assignee %}selected{% endif %}>Unassigned</option>{% for t in techs %}{% if t != user %}<option value="{{ t.pk }}" {% if chosen %}{% if chosen.assignee == t.pk|stringformat:"s" %}selected{% endif %}{% elif parent.assignee_id == t.pk %}selected{% endif %}>{{ t }}</option>{% endif %}{% endfor %}</select></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <a class="btn ghost" href="{% if parent %}{% url 'ticket' parent.pk %}{% else %}{% url 'queue' %}{% endif %}">Cancel</a>
+      {% if parent %}<button class="btn" name="another" value="1">Create &amp; add another</button>{% endif %}
+      <button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>{% if parent %}Create sub-ticket{% else %}Create ticket{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

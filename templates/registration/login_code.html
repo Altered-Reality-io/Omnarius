@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Omnarius</title>
+  <script src="{% static 'theme.js' %}"></script>
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+  {% if go_to_duo %}<meta http-equiv="refresh" content="0;url={% url 'login_duo_start' %}">{% endif %}
+</head>
+<body>
+{% include "_icons.html" %}
+<div class="login">
+  <form class="card" method="post" autocomplete="off">
+    {% csrf_token %}
+    <svg class="brand-logo brand-logo-lg" aria-hidden="true"><use href="#brand-mark"/></svg>
+    <h1>Two-factor sign-in</h1>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    {% if messages %}{% for m in messages %}<div class="err">{{ m }}</div>{% endfor %}{% endif %}
+    {% if duo %}<p>{% if go_to_duo %}Taking you to Duo for {{ user_name }}...{% else %}Confirm it's you, {{ user_name }}.{% endif %}</p>
+      <a class="btn primary duo-go" href="{% url 'login_duo_start' %}">Continue with Duo</a>
+      <p class="faint small" style="margin:14px 0 6px">{% if app %}Or a code from your authenticator app, or a recovery code:{% else %}Or a recovery code:{% endif %}</p>
+    {% else %}<p>The 6-digit code from your authenticator app for {{ user_name }}.</p>{% endif %}
+    <div class="form-row"><label class="field" for="id_code">Code</label>
+      <input name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" {% if not duo %}autofocus{% endif %} required maxlength="16"></div>
+    <button class="btn {% if duo %}ghost{% else %}primary{% endif %}">Sign in{% if duo %} with the code{% endif %}</button>
+    <p class="faint small" style="margin-top:14px">Lost your phone? Enter one of your recovery codes{% if not duo %} instead{% endif %}.
+      No recovery codes either: ask an admin to reset your two-factor sign-in.</p>
+    <p class="small"><a class="link" href="{% url 'login' %}">Start over</a></p>
+  </form>
+</div>
+</body>
+</html>

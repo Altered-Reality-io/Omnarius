@@ -1,0 +1,1 @@
+<div class="form-row"{% if show %} data-show="{{ show }}"{% endif %}><label class="field" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for e in field.errors %}<p class="form-error">{{ e }}</p>{% endfor %}</div>

@@ -1,0 +1,26 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Not allowed · Omnarius</title>
+  <script src="{% static 'theme.js' %}"></script>
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+</head>
+<body>
+{% include "_icons.html" %}
+<div class="login">
+  <div class="card">
+    <svg class="brand-logo brand-logo-lg" aria-hidden="true"><use href="#brand-mark"/></svg>
+    <h1>Not allowed</h1>
+    {% if user.is_tech %}
+    <p>That's for admins: the BitLocker vault, deleting tickets and assets for good, letting agents in or
+      cutting them off, and mail rules. Ask an admin if it needs doing.</p>
+    <p><a class="btn primary" href="/">Back to the queue</a></p>
+    {% else %}
+    <p>This account can't open the helpdesk. If you need IT help, email the help desk.</p>
+    {% endif %}
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,80 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up · Omnarius</title>
+  <script src="{% static 'theme.js' %}"></script>
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+</head>
+<body>
+{% include "_icons.html" %}
+<div class="login first-run">
+  <form class="card" method="post" autocomplete="off">
+    {% csrf_token %}
+    <svg class="brand-logo brand-logo-lg" aria-hidden="true"><use href="#brand-mark"/></svg>
+    <h1>Set up Omnarius</h1>
+    {% if not open %}
+    <p>Setup isn't open. On the server, make a setup code with <code>manage.py setup_code</code>
+      (or restart the app container) and look for it in the log: <code>docker compose logs app</code>.</p>
+    {% else %}
+    <p>Make the first admin. Mail comes next, on the Settings page, where you can test it.</p>
+
+    <div class="form-row{% if errors.code %} has-error{% endif %}">
+      <label class="field" for="id_code">Setup code</label>
+      <input name="code" id="id_code" required autofocus spellcheck="false" autocomplete="off"
+             placeholder="from the server log: docker compose logs app" class="mono">
+      {% if errors.code %}<p class="err-text small">{{ errors.code }}</p>
+      {% elif errors %}<p class="faint small hint">Paste the code again: it isn't sent back to the browser.</p>{% endif %}
+    </div>
+
+    <div class="section-title">Your admin account</div>
+    <div class="form-row{% if errors.username %} has-error{% endif %}">
+      <label class="field" for="id_username">Username</label>
+      <input name="username" id="id_username" value="{{ keep.username }}" required autocomplete="username">
+      {% if errors.username %}<p class="err-text small">{{ errors.username }}</p>{% endif %}
+    </div>
+    <div class="form-row">
+      <label class="field" for="id_display_name">Your name</label>
+      <input name="display_name" id="id_display_name" value="{{ keep.display_name }}">
+      {% if errors.display_name %}<p class="err-text small">{{ errors.display_name }}</p>{% endif %}
+    </div>
+    <div class="form-row{% if errors.email %} has-error{% endif %}">
+      <label class="field" for="id_email">Email <span class="faint">(optional)</span></label>
+      <input type="email" name="email" id="id_email" value="{{ keep.email }}">
+      {% if errors.email %}<p class="err-text small">{{ errors.email }}</p>{% endif %}
+    </div>
+    <div class="form-row{% if errors.password1 %} has-error{% endif %}">
+      <label class="field" for="id_password1">Password</label>
+      <input type="password" name="password1" id="id_password1" required autocomplete="new-password">
+      {% if errors.password1 %}<p class="err-text small">{{ errors.password1 }}</p>{% endif %}
+    </div>
+    <div class="form-row{% if errors.password2 %} has-error{% endif %}">
+      <label class="field" for="id_password2">Password again</label>
+      <input type="password" name="password2" id="id_password2" required autocomplete="new-password">
+      {% if errors.password2 %}<p class="err-text small">{{ errors.password2 }}</p>{% endif %}
+    </div>
+
+    <div class="section-title">Your organisation</div>
+    <div class="form-row">
+      <label class="field" for="id_org_name">Organisation name</label>
+      {% if org_locked %}<input id="id_org_name" value="{{ org_name }}" disabled>
+      {% else %}<input name="org_name" id="id_org_name" value="{{ keep.org_name }}" placeholder="shown in the sidebar">{% endif %}
+    </div>
+    <div class="form-row{% if errors.domain %} has-error{% endif %}">
+      <label class="field" for="id_domain">Internal domain</label>
+      {% if domain_locked %}<input id="id_domain" value="{{ domain }}" disabled>
+      <p class="faint small hint">Already set; it can only be changed on the server.</p>
+      {% else %}<input name="domain" id="id_domain" value="{{ keep.domain }}" placeholder="example.com">
+      {% if errors.domain %}<p class="err-text small">{{ errors.domain }}</p>{% endif %}
+      <p class="faint small hint">Your staff's email domain. Only mail from it counts as staff, and mail is only
+        ever sent to it. <span class="warn-text">Set once: afterwards it can only be changed on the server.</span>
+        Leave it blank to set it later.</p>{% endif %}
+    </div>
+
+    <button class="btn primary">Create the admin and continue</button>
+    {% endif %}
+  </form>
+</div>
+</body>
+</html>

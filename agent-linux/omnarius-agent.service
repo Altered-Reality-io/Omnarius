@@ -1,0 +1,39 @@
+[Unit]
+Description=Omnarius inventory agent
+Documentation=file:///usr/local/lib/omnarius-agent/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=@PYTHON@ /usr/local/lib/omnarius-agent/omnarius-agent.py run
+Restart=always
+RestartSec=60
+
+# Runs as root only to read the SMBIOS UUID and serial number (root-only files in
+# /sys), with every capability taken away and the filesystem read-only except its
+# own state directory. It only makes outbound HTTPS calls.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/omnarius-agent
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+# ProtectKernelModules is left off: it hides /usr/lib/modules, which the pending-reboot check reads.
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

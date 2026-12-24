@@ -1,0 +1,201 @@
+{% extends "base.html" %}{% load helpdesk humanize %}
+{% block title %}#{{ ticket.pk }} {{ ticket.summary }} · Omnarius{% endblock %}
+{% block content %}
+<div class="page" id="ticket" hx-target="#ticket" hx-select="#ticket" hx-select-oob="#toasts" hx-swap="outerHTML">
+  <div class="t-head">
+    <div class="crumbs">
+      <a href="{% url 'queue' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Queue</a>
+      <span>/</span><span class="mono">#{{ ticket.pk }}</span>
+      {% if ticket.parent %}<span>/</span><a class="link" href="{% url 'ticket' ticket.parent.pk %}" title="{{ ticket.parent.summary }}">sub-ticket of #{{ ticket.parent.pk }}</a>{% endif %}
+    </div>
+    <div class="t-title">
+      <h1>{{ ticket.summary }}<button type="button" class="icon-btn rename-btn" title="Rename (E)" aria-label="Rename ticket"><svg class="i"><use href="#i-edit"/></svg></button></h1>
+      <form class="rename" method="post" action="{% url 'ticket_update' ticket.pk %}" hx-post="{% url 'ticket_update' ticket.pk %}">{% csrf_token %}
+        <input type="hidden" name="field" value="summary">
+        <input type="text" name="value" value="{{ ticket.summary }}" maxlength="255" required aria-label="Ticket title">
+        <button class="btn primary">Save</button><button type="button" class="btn ghost rename-cancel">Cancel</button>
+      </form>
+    </div>
+    <div class="t-meta">
+      <span class="pill {{ ticket.status }}">{{ ticket.get_status_display }}</span>
+      <span class="prio p{{ ticket.priority }}"><i></i>{{ ticket.get_priority_display }}</span>
+      <span class="dot"></span>
+      <span>Opened {{ ticket.created_at|naturaltime }} by <b>{% if ticket.requester %}{{ ticket.requester }}{% elif ticket.source == "reminder" %}Omnarius reminders{% elif ticket.source == "security" %}Omnarius security alerts{% elif ticket.source == "schedule" %}a recurring schedule{% else %}unknown{% endif %}</b>{% if ticket.recurring %} · <a class="link" href="{% url 'recurring_edit' ticket.recurring_id %}">{{ ticket.recurring.schedule|lower }}</a>{% endif %}</span>
+      {% if ticket.source != 'web' %}<span class="dot"></span><span class="faint">via {{ ticket.get_source_display }}</span>{% endif %}
+      {% if ticket.closed_at %}<span class="dot"></span><span class="faint">closed {{ ticket.closed_at|naturaltime }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="ticket">
+    <div>
+      <div class="timeline">
+        <div class="msg">
+          <span class="av lg" style="--h:{{ ticket.requester|hue }}">{{ ticket.requester|initials }}</span>
+          <div class="bubble desc">
+            <div class="bubble-head"><b>{% if ticket.requester %}{{ ticket.requester }}{% elif ticket.source == "reminder" %}Omnarius reminders{% elif ticket.source == "security" %}Security alert{% elif ticket.source == "schedule" %}Recurring ticket{% else %}Unknown{% endif %}</b>{% if ticket.requester and not ticket.requester.is_tech %}<span class="badge req">Requester</span>{% endif %}
+              <span class="when" title="{{ ticket.created_at }}">{{ ticket.created_at|naturaltime }}</span></div>
+            <div class="body">{% if ticket.description %}{{ ticket.description|message_body:ticket.requester }}{% else %}<p class="faint">No description.</p>{% endif %}</div>
+            {% if loose_attachments %}<div class="files">{% for a in loose_attachments %}<a class="file" href="{% url 'attachment' a.pk %}"{% with kind=a|preview_kind %}{% if kind %} data-preview="{{ kind }}" data-name="{{ a.filename }}"{% else %} download{% endif %}{% endwith %}><svg class="i"><use href="#i-clip"/></svg>{{ a.filename }} <span class="faint">{{ a.size|filesizeformat }}</span></a>{% endfor %}</div>{% endif %}
+          </div>
+        </div>
+
+        {% for c in timeline %}
+          {% if c.kind == 'event' %}
+          <div class="event"><span class="dot"></span><div><b>{{ c.author|default:"System" }}</b> · <span class="txt">{{ c.body|ticket_links }}</span> <span title="{{ c.created_at }}">· {{ c.created_at|naturaltime }}</span></div></div>
+          {% else %}
+          <div class="msg {% if c.kind == 'note' or not c.is_public %}note{% endif %}" id="c{{ c.pk }}">
+            <span class="av lg" style="--h:{{ c.author|hue }}">{{ c.author|initials }}</span>
+            <div class="bubble">
+              <div class="bubble-head"><b>{{ c.author|default:"Unknown" }}</b>
+                {% if c.kind == 'note' or not c.is_public %}<span class="badge note">Internal</span>{% elif c.author == ticket.requester and not c.author.is_tech %}<span class="badge req">Requester</span>{% endif %}
+                <span class="when" title="{{ c.created_at }}">{{ c.created_at|naturaltime }}</span>
+                <form class="c-del" hx-post="{% url 'comment_delete' ticket.pk c.pk %}" action="{% url 'comment_delete' ticket.pk c.pk %}" method="post"
+                      hx-confirm="Delete this {% if c.kind == 'note' or not c.is_public %}internal note{% else %}reply{% endif %} by {{ c.author|default:'Unknown' }}?{% if c.email_status|slice:':7' == 'Emailed' %} It was already emailed; this won't unsend it.{% endif %}{% if c.attachments.all %} Its attachments go with it.{% endif %}">{% csrf_token %}
+                  <button class="icon-btn" title="Delete" aria-label="Delete this comment"><svg class="i"><use href="#i-trash"/></svg></button></form></div>
+              <div class="body">{{ c.body|message_body:c.author }}</div>
+              {% if c.email_status %}<div class="email-status {% if c.email_status|slice:':7' == 'Emailed' %}ok{% else %}faint{% endif %}"><svg class="i"><use href="#i-send"/></svg>{{ c.email_status }}</div>{% endif %}
+              {% if c.attachments.all %}<div class="files">{% for a in c.attachments.all %}<a class="file" href="{% url 'attachment' a.pk %}"{% with kind=a|preview_kind %}{% if kind %} data-preview="{{ kind }}" data-name="{{ a.filename }}"{% else %} download{% endif %}{% endwith %}><svg class="i"><use href="#i-clip"/></svg>{{ a.filename }} <span class="faint">{{ a.size|filesizeformat }}</span></a>{% endfor %}</div>{% endif %}
+            </div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <form class="composer attach-zone internal" method="post" autocomplete="off" enctype="multipart/form-data" hx-encoding="multipart/form-data" action="{% url 'ticket_reply' ticket.pk %}" hx-post="{% url 'ticket_reply' ticket.pk %}">
+        {% csrf_token %}
+        <div class="box">
+          <textarea name="body" placeholder="Internal note. Only techs see this." rows="3"></textarea>
+          <input type="file" name="files" multiple hidden class="attach-input">
+          <div class="attach-list" aria-live="polite"></div>
+          <div class="drop-hint">Drop files to attach them to this note</div>
+          <div class="bar">
+            <button type="button" class="icon-btn attach-btn" title="Attach files (or drop / paste them). Internal notes only; up to 25 MB each" aria-label="Attach files"><svg class="i"><use href="#i-clip"/></svg></button>
+            <div class="seg">
+              <label><input type="radio" name="internal_mode" value="internal" checked><span>Internal note</span></label>
+              <label title="Emails the requester"><input type="radio" name="internal_mode" value="public"><span>Email requester</span></label>
+            </div>
+            <span class="hint"><kbd>R</kbd> focus · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> send · <a href="{% url 'settings' %}#signature">signature</a></span>
+            <div class="spacer"></div>
+            {% if ticket.status != 'closed' %}<button class="btn ghost" name="action" value="close_quiet" title="Close without replying; anything typed is saved as an internal note">Close</button>
+            <button class="btn" name="action" value="close"><span class="when-internal">Save &amp; close</span><span class="when-public">Email &amp; close</span></button>{% endif %}
+            <button class="btn primary" name="action" value="send"><svg class="i"><use href="#i-send"/></svg><span class="when-internal">Save note</span><span class="when-public">Send email</span></button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <aside class="panel">
+      <div class="card">
+        <h3>Properties</h3>
+        <div class="props">
+          <span>Status</span>
+          <form hx-post="{% url 'ticket_update' ticket.pk %}" hx-trigger="change">{% csrf_token %}<input type="hidden" name="field" value="status">
+            <select name="value">{% for v, l in statuses %}<option value="{{ v }}" {% if ticket.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+          <span>Priority</span>
+          <form hx-post="{% url 'ticket_update' ticket.pk %}" hx-trigger="change">{% csrf_token %}<input type="hidden" name="field" value="priority">
+            <select name="value">{% for v, l in priorities %}<option value="{{ v }}" {% if ticket.priority == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+          <span>Assignee</span>
+          <form hx-post="{% url 'ticket_update' ticket.pk %}" hx-trigger="change">{% csrf_token %}<input type="hidden" name="field" value="assignee">
+            <select name="value"><option value="">Unassigned</option>{% for t in techs %}<option value="{{ t.pk }}" {% if ticket.assignee_id == t.pk %}selected{% endif %}>{{ t }}{% if t == user %} (me){% endif %}</option>{% endfor %}</select></form>
+          <span>Category</span>
+          <form hx-post="{% url 'ticket_update' ticket.pk %}" hx-trigger="change">{% csrf_token %}<input type="hidden" name="field" value="category">
+            <select name="value"><option value="">None</option>{% for c in categories %}<option value="{{ c.pk }}" {% if ticket.category_id == c.pk %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></form>
+        </div>
+        {% if not ticket.assignee %}
+        <form hx-post="{% url 'ticket_update' ticket.pk %}" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="field" value="assignee"><input type="hidden" name="value" value="me">
+          <button class="btn" style="width:100%;justify-content:center">Take it</button></form>
+        {% endif %}
+      </div>
+
+      {% if ticket.requester %}
+      <div class="card">
+        <h3>Requester</h3>
+        <div class="person">
+          <span class="av lg" style="--h:{{ ticket.requester|hue }}">{{ ticket.requester|initials }}</span>
+          <div><b>{{ ticket.requester }}</b><span title="{{ ticket.requester.email }}">{{ ticket.requester.email }}</span></div>
+        </div>
+        <dl class="kv">
+          {% if ticket.requester.title %}<dt>Title</dt><dd>{{ ticket.requester.title }}</dd>{% endif %}
+          {% if ticket.requester.department %}<dt>Dept</dt><dd>{{ ticket.requester.department }}</dd>{% endif %}
+          {% if ticket.requester.office_phone %}<dt>Phone</dt><dd>{{ ticket.requester.office_phone }}</dd>{% endif %}
+          {% if ticket.requester.cell_phone %}<dt>Cell</dt><dd>{{ ticket.requester.cell_phone }}</dd>{% endif %}
+          <dt>Open</dt><dd>{{ requester_open }} other ticket{{ requester_open|pluralize }}</dd>
+        </dl>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <h3>Assets</h3>
+        <p class="faint small" style="margin:-4px 0 8px">What this ticket is about. Linked assets list it in their history.</p>
+        <div class="mini">
+          {% for d in devices %}<div class="dev"><a href="{% url 'device' d.pk %}"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg><span class="t">{{ d.hostname }}</span></a>
+            <form method="post" action="{% url 'ticket_device' ticket.pk %}">{% csrf_token %}<input type="hidden" name="device" value="{{ d.pk }}"><input type="hidden" name="action" value="unlink"><button class="btn ghost danger" title="Unlink from this ticket">&times;</button></form></div>
+          {% empty %}<div class="faint small">None linked.</div>{% endfor %}
+        </div>
+        {% if suggested_devices %}
+        <div class="dev-suggest">
+          <div class="faint small">{{ ticket.requester.first_name|default:ticket.requester }}'s assets</div>
+          <div class="mini">
+          {% for d in suggested_devices %}<div class="dev"><a href="{% url 'device' d.pk %}"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg><span class="t">{{ d.hostname }}</span></a>
+            <form method="post" action="{% url 'ticket_device' ticket.pk %}">{% csrf_token %}<input type="hidden" name="device" value="{{ d.pk }}"><button class="btn" title="Link to this ticket">Link</button></form></div>{% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        <div class="dev-search">
+          <input type="search" name="q" placeholder="Link a device: name, serial, user..." autocomplete="off"
+                 hx-get="{% url 'ticket_device_search' ticket.pk %}" hx-trigger="input changed delay:250ms" hx-target="next .dev-results"
+                 hx-select="unset" hx-select-oob="unset" hx-swap="innerHTML">
+          <div class="mini dev-results"></div>
+        </div>
+      </div>
+
+      {% if not ticket.parent %}
+      <div class="card subs">
+        <h3><svg class="i" style="width:14px;height:14px"><use href="#i-branch"/></svg>Sub-tickets
+          {% if subtickets %}<span class="subs-count">{{ subs_done }} / {{ subtickets|length }}</span>{% endif %}</h3>
+        {% if subtickets %}
+        <div class="bar-track subs-bar"><div class="bar-fill {% if subs_done == subtickets|length %}done{% endif %}" style="width:{% widthratio subs_done subtickets|length 100 %}%"></div></div>
+        <div class="mini">
+          {% for s in subtickets %}<a href="{% url 'ticket' s.pk %}" class="{{ s.status }}"><span class="s {{ s.status }}"></span><span class="t">#{{ s.pk }} {{ s.summary }}</span>{% if s.assignee %}<span class="av sm" style="--h:{{ s.assignee|hue }}" title="{{ s.assignee }}">{{ s.assignee|initials }}</span>{% endif %}</a>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="subs-actions">
+          <a class="btn" href="{% url 'ticket_new' %}?parent={{ ticket.pk }}"><svg class="i"><use href="#i-plus"/></svg>Add</a>
+          <a class="btn" href="{% url 'ticket_clone' ticket.pk %}" title="Copy this ticket{% if subtickets %} and its sub-tickets{% endif %} as new open tickets"><svg class="i"><use href="#i-layers"/></svg>Clone</a>
+          {% if subs_open %}
+          <form hx-post="{% url 'ticket_close_subtickets' ticket.pk %}" hx-confirm="Close the {{ subs_open }} open sub-ticket{{ subs_open|pluralize }}?">{% csrf_token %}
+            <button class="btn ghost" title="Close every open sub-ticket"><svg class="i"><use href="#i-check"/></svg>Close open</button></form>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if ticket.merged_into %}
+      <div class="card">
+        <h3>Related</h3>
+        <div class="mini"><a href="{% url 'ticket' ticket.merged_into.pk %}"><span class="s {{ ticket.merged_into.status }}"></span><span class="t">Merged into #{{ ticket.merged_into.pk }}</span></a></div>
+      </div>
+      {% endif %}
+
+      {% if requester_tickets %}
+      <div class="card">
+        <h3>Their recent tickets</h3>
+        <div class="mini">
+          {% for t in requester_tickets %}<a href="{% url 'ticket' t.pk %}"><span class="s {{ t.status }}"></span><span class="t">{{ t.summary }}</span><span class="faint" style="font-size:12px">{{ t.created_at|date:"M j" }}</span></a>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if time_total %}
+      <div class="card"><h3><svg class="i" style="width:14px;height:14px"><use href="#i-clock"/></svg>Time logged</h3><div style="font-size:18px;font-weight:650">{{ time_total|duration }}</div></div>
+      {% endif %}
+      {% if user.is_admin %}{% with subs=ticket.subtickets.count %}
+      <form method="post" action="{% url 'ticket_delete' ticket.pk %}" class="delete-ticket"
+            data-confirm="Delete ticket #{{ ticket.pk }} for good? Its comments and attachments go with it.{% if subs %} Its {{ subs }} sub-ticket{{ subs|pluralize }} will be kept as separate tickets.{% endif %} This can't be undone.">
+        {% csrf_token %}<button class="btn ghost danger">Delete ticket</button>
+      </form>
+      {% endwith %}{% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

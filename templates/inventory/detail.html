@@ -1,0 +1,227 @@
+{% extends "base.html" %}{% load helpdesk humanize %}
+{% block title %}{{ device.hostname }} · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs"><a href="{% url 'devices' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Assets</a></div>
+  <div class="page-head" style="margin-bottom:22px">
+    <span class="devicon lg"><svg class="i"><use href="#i-{{ device|devicon }}"/></svg></span>
+    <div>
+      <h1 class="mono" style="font-size:22px">{{ device.hostname }}</h1>
+      <div class="t-meta" style="margin-top:4px">
+        <span>{{ device.asset_type|default:"Unclassified" }}{% if device.is_virtual %} · virtual{% endif %}</span>
+        {% if device.manufacturer or device.model %}<span class="dot"></span><span>{{ device.manufacturer }} {{ device.model }}</span>{% endif %}
+        {% if device.last_seen_at %}<span class="dot"></span><span class="seen">seen {{ device.last_seen_at|naturaltime }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <form method="post" action="{% url 'device_status' device.pk %}" class="status-pick st-{{ device.status.color|default:'none' }}" title="{{ device.status.description }}">
+      {% csrf_token %}<i></i>
+      <select name="status" data-submit-on-change aria-label="Status">
+        <option value="">No status</option>
+        {% for st in statuses %}<option value="{{ st.pk }}" {% if st.pk == device.status_id %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+      </select>
+    </form>
+    <a class="btn" href="{% url 'ticket_new' %}?device={{ device.pk }}"><svg class="i"><use href="#i-plus"/></svg>New ticket</a>
+    <a class="btn" href="{% url 'device_sheet' device.pk %}" title="Spec sheet with a QR code"><svg class="i"><use href="#i-printer"/></svg>Print</a>
+    <a class="btn" href="{% url 'device_labels' %}?device={{ device.pk }}" title="A QR label to stick on it">Label</a>
+    <a class="btn" href="{% url 'device_new' %}?copy={{ device.pk }}" title="A new asset like this one: same type, model and purchase details">Copy</a>
+    <a class="btn" href="{% url 'device_edit' device.pk %}"><svg class="i"><use href="#i-sliders"/></svg>Edit</a>
+  </div>
+
+  {% if device.retired %}<div class="card retired-banner"><strong>Retired{% if device.retired_at %} {{ device.retired_at|date:"M j, Y" }}{% endif %}</strong>{% if device.retired_notes %} · {{ device.retired_notes }}{% endif %}<span class="faint"> · hidden from the asset list</span></div>{% endif %}
+
+  <div class="stats">
+    <div class="card stat"><div class="k">User</div><div class="v">{% if device.primary_user %}<a class="link" href="{% url 'person' device.primary_user_id %}">{{ device.primary_user }}</a>{% else %}{{ device.current_user|default:"—" }}{% endif %}</div>{% if device.current_user and device.primary_user %}<div class="d">last logon {{ device.current_user }}</div>{% endif %}</div>
+    <div class="card stat"><div class="k">Serial</div><div class="v mono">{{ device.serial_number|default:"—" }}</div>{% if device.asset_tag %}<div class="d">tag {{ device.asset_tag }}</div>{% endif %}</div>
+    {% if device.os_name %}<div class="card stat"><div class="k">OS</div><div class="v">{{ device.os_name }}</div><div class="d">{{ device.os_version }} {{ device.os_architecture }}</div></div>{% endif %}
+    {% if device.cpu %}<div class="card stat"><div class="k">CPU</div><div class="v" style="font-size:13.5px">{{ device.cpu }}</div>{% if device.cpu_detail %}<div class="d">{{ device.cpu_detail }}</div>{% endif %}</div>{% endif %}
+    {% if device.memory_mb %}<div class="card stat"><div class="k">Memory</div><div class="v">{% widthratio device.memory_mb 1024 1 %} GB</div></div>{% endif %}
+    {% if not device.is_accessory or device.ip_address %}<div class="card stat"><div class="k">Network</div><div class="v mono">{{ device.ip_address|default:"—" }}</div><div class="d mono">{{ device.mac_address }}</div></div>{% endif %}
+    {% if device.site or device.location %}<div class="card stat"><div class="k">Location</div><div class="v">{{ device.site|default:"—" }}</div>{% if device.location %}<div class="d">{{ device.location }}</div>{% endif %}</div>{% endif %}
+    {% if device.purchase_date or device.warranty_expires %}<div class="card stat"><div class="k">Purchased</div><div class="v">{{ device.purchase_date|default:"—" }}</div>{% if device.purchase_price %}<div class="d">${{ device.purchase_price|intcomma }}</div>{% endif %}</div>{% endif %}
+  </div>
+
+  {% if device.purchase_order or device.warranty_expires or custom %}
+  <div class="card asset-kv"><dl class="kv">
+    {% for name, value in custom %}<dt>{{ name }}</dt><dd>{% if value.isoformat %}{{ value|date:"M j, Y" }}{% else %}{{ value }}{% endif %}</dd>{% endfor %}
+    {% if device.purchase_order %}<dt>Purchase order</dt><dd class="mono">{{ device.purchase_order }}</dd>{% endif %}
+    {% if device.warranty_expires %}<dt>Warranty ends</dt><dd>{{ device.warranty_expires|date:"M j, Y" }}{% if device.warranty_expires < today %} <span class="faint">(expired)</span>{% endif %}</dd>{% endif %}
+  </dl></div>
+  {% endif %}
+
+  {% include "inventory/_attached.html" %}
+
+  {% if checks or drives %}
+  <div class="section">
+    <h2>Health {% if device.facts.collected_at %}<span class="faint">reported {{ device.last_seen_at|naturaltime }}</span>{% endif %}</h2>
+    {% if checks %}<div class="checks">
+      {% for c in checks %}<div class="card check {{ c.state }}"><div class="k"><i></i>{{ c.label }}</div><div class="v">{{ c.value }}</div>{% if c.detail %}<div class="d">{{ c.detail }}</div>{% endif %}</div>{% endfor %}
+    </div>{% endif %}
+    {% if drives %}<div class="card" style="overflow-x:auto;margin-top:12px"><table class="grid">
+      <thead><tr><th>Drive</th><th>Wear</th><th>Powered on</th><th>Cycles</th><th>Written</th><th>Temp</th><th>Status</th></tr></thead><tbody>
+      {% for d in drives %}<tr>
+        <td class="strong">{{ d.model }}<div class="faint small">{{ d.kind }}{% if d.size %} · {{ d.size|filesizeformat }}{% endif %}{% if d.serial %} · <span class="mono">{{ d.serial }}</span>{% endif %}</div></td>
+        <td style="min-width:140px" data-sort="{{ d.wear|default_if_none:'' }}">{% if d.wear != None %}<div class="wear"><div class="bar-track"><div class="bar-fill {% if d.wear >= 50 %}hot{% endif %}" style="width:{{ d.wear }}%"></div></div><span class="mono">{{ d.wear }}%</span></div>{% else %}<span class="faint">—</span>{% endif %}</td>
+        <td style="white-space:nowrap" data-sort="{{ d.hours_raw|default_if_none:'' }}">{{ d.hours|default:"—" }}</td>
+        <td class="mono">{{ d.cycles|default_if_none:"—" }}{% if d.unsafe_shutdowns %}<div class="faint small" title="Power lost without a clean shutdown">{{ d.unsafe_shutdowns }} unsafe</div>{% endif %}</td>
+        <td style="white-space:nowrap" data-sort="{{ d.written|default_if_none:'' }}">{% if d.written %}{{ d.written|filesizeformat }}{% else %}<span class="faint">—</span>{% endif %}</td>
+        <td style="white-space:nowrap" data-sort="{{ d.temp|default_if_none:'' }}">{% if d.temp %}{{ d.temp }} °C{% if d.temp_max %} <span class="faint small">max {{ d.temp_max }}</span>{% endif %}{% else %}<span class="faint">—</span>{% endif %}</td>
+        <td><span class="pill {% if d.state == 'ok' %}good{% elif d.state == 'warn' %}waiting{% elif d.state == 'bad' %}bad{% else %}closed{% endif %}">{% if d.state == 'ok' %}Healthy{% elif d.state == 'unknown' %}No data{% else %}{{ d.problems|join:", " }}{% endif %}</span></td>
+      </tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+    {% if sb_certs %}<details class="card sb-certs"><summary>Secure Boot certificates <span class="faint">({{ sb_certs|length }})</span></summary><table class="grid">
+      <thead><tr><th>Store</th><th>Certificate</th><th>Issued by</th><th>Expires</th></tr></thead><tbody>
+      {% for c in sb_certs %}<tr><td class="mono">{{ c.store }}</td><td>{{ c.subject }}</td><td class="faint">{{ c.issuer }}</td>
+        <td>{% if c.expired %}<span class="pill waiting" title="Expired certificates in db are normal; what matters is that the 2023 ones are present">{{ c.expires|date:"M j, Y" }}</span>{% else %}{{ c.expires|date:"M j, Y"|default:"—" }}{% endif %}</td></tr>{% endfor %}
+    </tbody></table></details>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if timeline %}
+  <details class="section fold" id="timeline" data-fold="timeline">
+    <summary><h2>Updates &amp; restarts <span class="faint">last 30 days{% if timeline.summary %} · {{ timeline.summary }}{% endif %} · Scan now to refresh</span></h2></summary>
+    <div class="card">
+      {% if timeline.rows %}<table class="grid device-timeline"><tbody>
+        {% for r in timeline.rows %}{% include "inventory/_timeline_row.html" %}{% endfor %}
+      </tbody></table>
+      {% if timeline.more %}<details class="device-timeline-more"><summary>Show {{ timeline.more|length }} older</summary><table class="grid device-timeline"><tbody>
+        {% for r in timeline.more %}{% include "inventory/_timeline_row.html" %}{% endfor %}
+      </tbody></table></details>{% endif %}
+      {% else %}<div class="rk-empty">No updates, restarts or crashes recorded in the last 30 days.</div>{% endif %}
+    </div>
+  </details>
+  {% endif %}
+
+  {% if recovery_keys or bitlocker_on %}
+  <div class="section">
+    <h2><svg class="i lock"><use href="#i-key"/></svg>BitLocker recovery keys <span class="faint">encrypted · every reveal is logged</span></h2>
+    <div class="card">
+      {% if recovery_keys %}
+      <table class="grid rk"><thead><tr><th>Volume</th><th>Key ID</th><th>First seen</th><th>Last reported</th><th></th></tr></thead><tbody>
+        {% for k in recovery_keys %}<tr class="{% if not k.current %}old{% endif %}">
+          <td class="mono strong">{{ k.volume|default:"?" }}</td>
+          <td class="mono" title="{{ k.protector_id }}">{{ k.key_id_short }}{% if not k.current %} <span class="pill closed">old</span>{% endif %}</td>
+          <td data-sort="{{ k.first_seen_at|date:'c' }}">{{ k.first_seen_at|date:"M j, Y" }}</td>
+          <td data-sort="{{ k.last_seen_at|date:'c' }}">{{ k.last_seen_at|naturaltime }}</td>
+          <td class="rk-action" id="rk-{{ k.pk }}">
+            <form class="rk-form" hx-post="{% url 'recovery_key_reveal' k.pk %}" hx-target="#rk-{{ k.pk }}" hx-swap="innerHTML">{% csrf_token %}
+              <input type="password" name="passphrase" placeholder="Vault passphrase" autocomplete="off" required>
+              <input name="reason" placeholder="Why? (ticket #)" maxlength="255" required>
+              <button class="btn"><svg class="i"><use href="#i-lock"/></svg>Reveal</button>
+            </form>
+          </td>
+        </tr>{% endfor %}
+      </tbody></table>
+      {% elif not vault %}
+      <div class="rk-empty">BitLocker is on, but no keys are stored yet: the vault hasn't been set up. {% if user.is_admin %}<a class="link" href="{% url 'vault' %}">Set it up</a>.{% else %}An admin can set it up.{% endif %}</div>
+      {% else %}
+      <div class="rk-empty">BitLocker is on, but this PC hasn't sent a recovery key yet. It needs agent 1.0.5 or later, then its next report.</div>
+      {% endif %}
+      {% if key_accesses %}<div class="rk-log"><b>Recent access</b>
+        {% for a in key_accesses %}<div class="{% if not a.success %}bad{% endif %}"><span>{{ a.at|date:"M j, Y g:i A" }}</span> · {{ a.user|default:"?" }} · {{ a.recovery_key.volume }} {{ a.recovery_key.key_id_short }} · {% if a.success %}revealed{% elif a.refused %}<b>refused: daily limit</b>{% elif a.unreadable %}<b>stored key unreadable</b>{% else %}<b>wrong passphrase</b>{% endif %} · “{{ a.reason }}”</div>{% endfor %}
+      </div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if device_licenses or device.is_computer %}
+  <div class="section">
+    <h2><svg class="i"><use href="#i-key"/></svg>Licenses <span class="faint">keys activated on this PC · showing one is logged</span>
+      <a class="btn ghost sm" style="margin-left:auto" href="{% url 'license_new' %}?device={{ device.pk }}"><svg class="i"><use href="#i-plus"/></svg>Add</a></h2>
+    <div class="card">
+      {% if device_licenses %}<table class="grid lic-keys"><tbody>{% for lic in device_licenses %}<tr>
+        <td class="strong">{% for s in lic.software.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}—{% endfor %}{% if lic.name %}<div class="faint small">{{ lic.name }}</div>{% endif %}</td>
+        <td class="lic-key-box">{% include "inventory/_license_key.html" %}</td>
+        <td style="text-align:right"><a class="btn ghost sm" href="{% url 'license_edit' lic.pk %}">Edit</a></td>
+      </tr>{% endfor %}</tbody></table>
+      {% else %}<div class="rk-empty">No license keys recorded for this PC.</div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="section" id="notes">
+    <h2>Notes <span class="faint">dated, for what was done to it · the description is under Edit</span></h2>
+    <div class="card notes">
+      {% if device.notes %}<div class="note standing"><div class="note-head"><b>About this asset</b></div><div class="body">{{ device.notes|linebreaks }}</div></div>{% endif %}
+      {% for n in note_log %}
+      <div class="note">
+        <div class="note-head"><b>{{ n.by|default:"Someone" }}</b><span class="faint" title="{{ n.at|date:'M j, Y g:i A' }}">{{ n.at|date:"M j, Y" }}{% if n.spiceworks_id %} · from Spiceworks{% endif %}</span>
+          {% if n|note_deletable:user %}<form method="post" action="{% url 'device_note_delete' n.pk %}" data-confirm="Delete this note?">{% csrf_token %}<button class="btn ghost danger small" title="Delete">Delete</button></form>{% endif %}</div>
+        <div class="body">{{ n.text|urlize|linebreaksbr }}</div>
+      </div>
+      {% endfor %}
+      <form class="note-add" method="post" action="{% url 'device_note_add' device.pk %}">{% csrf_token %}
+        <textarea name="text" rows="2" maxlength="5000" required placeholder="Add a note: what you did, what you found…" aria-label="New note"></textarea>
+        <button class="btn">Add note</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="section" id="recurring">
+    <h2>Recurring tickets <span class="faint">opened on a schedule</span></h2>
+    <div class="card">
+      {% if schedules %}<table class="grid"><tbody>{% for r in schedules %}<tr class="link" data-href="{% url 'recurring_edit' r.pk %}">
+        <td class="strong"><a href="{% url 'recurring_edit' r.pk %}">{{ r.summary }}</a></td><td>{{ r.schedule }}</td>
+        <td style="white-space:nowrap">{% if r.enabled %}next {{ r.next_on|date:"M j, Y" }}{% else %}<span class="faint">paused</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+      <div class="note-add">
+        <a class="btn" href="{% url 'recurring_new' %}?device={{ device.pk }}"><svg class="i"><use href="#i-repeat"/></svg>New schedule for it</a>
+        {% if other_schedules %}<form method="post" action="{% url 'recurring_add_device' device.pk %}" style="display:flex;gap:8px;flex:1;min-width:0">{% csrf_token %}
+          <select name="schedule" aria-label="Schedule" required style="flex:1;min-width:0"><option value="">Or add it to…</option>{% for r in other_schedules %}<option value="{{ r.pk }}">{{ r.summary }} ({{ r.schedule|lower }})</option>{% endfor %}</select>
+          <button class="btn">Add</button></form>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="files">
+    <h2><svg class="i lock"><use href="#i-lock"/></svg>Files <span class="faint">invoices, quotes, warranty · every download is logged</span></h2>
+    <div class="card">
+      {% if files %}<table class="grid"><tbody>
+      {% for f in files %}<tr><td class="strong"><svg class="i" style="vertical-align:-3px;margin-right:6px">{% if 'bitlocker' in f.filename|lower %}<use href="#i-lock"/>{% else %}<use href="#i-clip"/>{% endif %}</svg>{{ f.filename }}</td>
+        <td>{{ f.size|filesizeformat }}</td><td>{{ f.created_at|date:"M j, Y" }}{% if f.uploaded_by %}<div class="faint small">{{ f.uploaded_by }}</div>{% endif %}</td><td class="faint">{% if f.opened %}opened {{ f.opened }}×{% endif %}</td>
+        <td style="text-align:right;white-space:nowrap"><a class="btn" href="{% url 'device_file' f.pk %}"><svg class="i"><use href="#i-download"/></svg>Download</a>
+          {% if user.is_admin or f.uploaded_by_id and f.uploaded_by_id == user.pk %}<form class="file-del" method="post" action="{% url 'device_file_delete' f.pk %}" data-confirm="Delete {{ f.filename }} for good?">{% csrf_token %}<button class="btn ghost danger" title="Delete">Delete</button></form>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+      <form class="file-upload" method="post" action="{% url 'device_file_upload' device.pk %}" enctype="multipart/form-data">{% csrf_token %}
+        <input type="file" name="files" multiple required>
+        <button class="btn"><svg class="i"><use href="#i-clip"/></svg>Upload</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="two">
+    {% if disks %}
+    <div class="section"><h2>Disks</h2><div class="card"><table class="grid"><tbody>
+      {% for d in disks %}{% with p=d|pct_used %}<tr><td class="strong mono">{{ d.name }}</td>
+        <td style="width:45%">{% if p != None %}<div class="bar-track"><div class="bar-fill {% if p > 85 %}hot{% endif %}" style="width:{{ p }}%"></div></div>{% endif %}</td>
+        <td style="text-align:right;white-space:nowrap">{% if d.free_bytes != None %}{{ d.free_bytes|filesizeformat }} free of {{ d.size_bytes|filesizeformat }}{% endif %}{% if d.bitlocker %}<div class="faint small"><svg class="i lock" style="width:12px;height:12px;vertical-align:-1px"><use href="#i-lock"/></svg> {% if d.name|slice:":1" == "/" %}Encryption{% else %}BitLocker{% endif %} {{ d.bitlocker }}</div>{% endif %}</td></tr>{% endwith %}{% endfor %}
+    </tbody></table></div></div>
+    {% endif %}
+    {% if adapters %}
+    <div class="section"><h2>Network adapters</h2><div class="card"><table class="grid"><tbody>
+      {% for a in adapters %}<tr><td class="strong">{{ a.name }}</td><td class="mono">{{ a.ip_addresses|default:"—" }}</td><td class="mono faint">{{ a.mac_address }}</td></tr>{% endfor %}
+    </tbody></table></div></div>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Tickets <span class="faint">{{ tickets|length }}</span></h2>
+    {% if tickets %}<div class="card"><div class="mini" style="padding:6px 16px">
+      {% for t in tickets %}<a href="{% url 'ticket' t.pk %}"><span class="s {{ t.status }}"></span><span class="mono faint">#{{ t.pk }}</span><span class="t">{{ t.summary }}</span><span class="faint" style="font-size:12px">{{ t.requester|default:"" }} · {{ t.created_at|date:"M j, Y" }}</span></a>{% endfor %}
+    </div></div>{% else %}<p class="faint">No tickets linked to this asset.</p>{% endif %}
+  </div>
+
+  {% include "inventory/_history.html" %}
+
+  {% if software %}
+  <details class="section fold" id="software" data-fold="software">
+    <summary><h2>Installed software <span class="faint">{{ software|length }}</span></h2></summary>
+    <input type="search" placeholder="Filter software..." style="max-width:320px;margin-bottom:10px"
+           data-filter-rows="#sw tr">
+    <div class="card" style="max-height:480px;overflow:auto"><table class="grid"><thead><tr><th>Name</th><th>Vendor</th><th>Version</th><th>Installed</th></tr></thead><tbody id="sw">
+      {% for s in software %}<tr><td class="strong">{{ s.software.name }}</td><td>{{ s.software.vendor }}</td><td class="mono">{{ s.version }}</td><td>{{ s.install_date|default:"" }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

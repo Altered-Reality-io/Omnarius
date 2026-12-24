@@ -1,0 +1,32 @@
+{% load helpdesk humanize %}
+{% if partial %}<input type="hidden" name="sort" id="device-sort" value="{{ sort }}" hx-swap-oob="true">{% endif %}
+<div class="card" style="overflow-x:auto">
+  <table class="grid picking" data-total="{{ page.paginator.count }}">
+    <thead><tr><th class="pick"><input type="checkbox" data-pick-page aria-label="Select this page"></th><th>{% sort_link "Asset" "hostname" "device-results" %}</th><th>{% sort_link "User" "user" "device-results" %}</th><th>{% sort_link "Model" "model" "device-results" %}</th><th>{% sort_link "Serial" "serial" "device-results" %}</th><th>{% sort_link "OS" "os" "device-results" %}</th><th style="text-align:right">{% sort_link "Last seen" "last_seen" "device-results" "desc" %}</th></tr></thead>
+    <tbody>
+    {% for d in page %}
+      <tr class="link" data-href="{% url 'device' d.pk %}">
+        <td class="pick"><input type="checkbox" name="pick" value="{{ d.pk }}" form="bulk" aria-label="Select {{ d.hostname }}"></td>
+        <td class="strong"><div class="hostcell"><span class="devicon"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg></span>
+          <div><a href="{% url 'device' d.pk %}">{{ d.hostname }}</a><div class="faint" style="font-size:12px;font-weight:400">{{ d.asset_type|default:"Unclassified" }}{% if d.is_virtual %} · virtual{% endif %}{% if d.status %} · <span class="st-pill st-{{ d.status.color }}" title="{{ d.status.description }}"><i></i>{{ d.status.name }}</span>{% endif %}{% if d.retired %} · <span class="pill closed">Retired{% if d.retired_at %} {{ d.retired_at|date:"M Y" }}{% endif %}</span>{% endif %}</div></div></div></td>
+        <td>{% if d.primary_user %}{{ d.primary_user }}{% elif d.current_user %}<span class="faint" title="Not assigned to anyone. Last signed in: {{ d.current_user }}">— <span class="small">signed in: {{ d.current_user|login_name }}</span></span>{% else %}<span class="faint">—</span>{% endif %}{% if d.site or d.location %}<div class="faint" style="font-size:12px">{{ d.site|default:"" }}{% if d.site and d.location %} · {% endif %}{{ d.location }}</div>{% endif %}</td>
+        <td>{{ d.manufacturer }} {{ d.model }}</td>
+        <td class="mono">{{ d.serial_number|default:"—" }}</td>
+        <td>{{ d.os_name|default:"—" }}</td>
+        <td style="text-align:right;white-space:nowrap">{% if d.last_seen_at|is_stale %}<span class="faint" title="Last seen {{ d.last_seen_at }}: nothing has reported this asset since (no agent)">{{ d.last_seen_at|date:"M Y" }}</span>{% elif d.last_seen_at %}<span class="seen" title="{{ d.last_seen_at }}">{{ d.last_seen_at|naturaltime }}</span>{% else %}<span class="faint">never</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7"><div class="empty"><svg class="i"><use href="#i-box"/></svg><div>No assets match.</div></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}
+<div class="pager">
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} assets</span>
+  <span class="btns">
+    {% if page.has_previous %}<a class="btn" hx-get="{% query page=page.previous_page_number %}" hx-target="#device-results" hx-push-url="true" href="{% query page=page.previous_page_number %}">Previous</a>{% endif %}
+    {% if page.has_next %}<a class="btn" hx-get="{% query page=page.next_page_number %}" hx-target="#device-results" hx-push-url="true" href="{% query page=page.next_page_number %}">Next</a>{% endif %}
+  </span>
+</div>
+{% endif %}

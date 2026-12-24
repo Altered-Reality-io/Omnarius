@@ -1,0 +1,20 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Omnarius</title>
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'print.css' %}">
+  <script src="{% static 'print.js' %}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="toolbar">
+    <a href="{% block back %}{% url 'devices' %}{% endblock %}">← Back</a>
+    {% block tools %}{% endblock %}
+    <span class="spacer"></span>
+    <button type="button" data-print>Print</button>
+  </div>
+  {% block content %}{% endblock %}
+</body>
+</html>

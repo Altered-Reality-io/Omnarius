@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}Email triage · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  {% include "mail/_head.html" %}
+  <p class="faint mail-help">Mail no rule recognised. Make it a ticket, file it, or file it and every future message from that sender.</p>
+  {% if items %}
+  <div class="card" style="overflow-x:auto">
+    <table class="grid mail-table">
+      <thead><tr><th>Received</th><th>From</th><th>Subject</th><th style="text-align:right"></th></tr></thead>
+      <tbody>
+      {% for m in items %}
+        <tr>
+          <td style="white-space:nowrap" title="{{ m.received_at }}" data-sort="{{ m.received_at|date:'c' }}">{{ m.received_at|ago }}</td>
+          <td><div class="strong">{{ m.from_name|default:m.from_address }}</div>{% if m.from_name %}<div class="faint small mono">{{ m.from_address }}</div>{% endif %}</td>
+          <td><div class="strong">{{ m.subject|default:"(no subject)" }}</div><div class="faint small mail-preview">{{ m.preview|truncatechars:220 }}</div>
+            {% if m.rule %}<div class="faint small">rule: {{ m.rule.name }}</div>{% endif %}
+            {% if m.detail %}<div class="small mail-err">{{ m.detail|truncatechars:240 }}</div>{% endif %}</td>
+          <td style="text-align:right;white-space:nowrap">
+            <form method="post" action="{% url 'mail_triage_action' m.pk %}" class="row-actions">{% csrf_token %}
+              {% if mode == "live" or m.from_address in live_senders %}<button class="btn primary" name="action" value="ticket">Make ticket</button>
+              {% if m.ticket %}<button class="btn ghost" name="action" value="attach-mentioned" title="Add to the ticket it mentions, as an internal note">Add to #{{ m.ticket.pk }}</button>{% endif %}
+              <span class="add-to" title="Add this email to an existing ticket as an internal note, with its attachments">
+                <label for="t{{ m.pk }}">Add to #</label><input id="t{{ m.pk }}" type="text" name="ticket" inputmode="numeric" autocomplete="off" class="remember-ticket"
+                ><button class="btn" name="action" value="attach">Add</button></span>
+              <button class="btn ghost" name="action" value="ignore">Ignore</button>{% endif %}
+              {% if not user.is_admin %}{% elif m.rule %}<button class="btn ghost" name="action" value="always" title="Switch the “{{ m.rule.name }}” rule from Triage to filing">Always file these</button>
+              {% else %}<button class="btn ghost" name="action" value="always" title="File this message and add a rule for {{ m.from_address }}">Always ignore sender</button>{% endif %}
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card empty-state"><p>Nothing waiting. {% if mode == "shadow" %}New unrecognised mail shows up here as the poller sees it.{% endif %}</p></div>
+  {% endif %}
+</div>
+{% endblock %}

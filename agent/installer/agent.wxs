@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Built on Linux with msitools:  installer/build.sh <profile> [x86]
+  x64 (default) or x86, for 32-bit Windows. Same exe, same identity (UpgradeCode,
+  component GUIDs, service, registry key); only the folder and package platform differ.
+  Every name and GUID comes from agent/profiles/<profile>.env.
+  Installs the exe and its service (LocalSystem, automatic).
+  Settings are not baked in. Pass them on the command line (or in the ESET
+  Software Install task's parameters):
+    msiexec /i OmnariusAgent-x.y.z.msi /qn SERVERURL=https://... ENROLLMENTKEY=...
+  Each is written to HKLM\SOFTWARE\<OrgDir>\HelpdeskAgent only when given, and
+  the components are Permanent, so an upgrade without them (or an uninstall)
+  leaves the values already there alone. A GPO registry preference works too.
+  ENROLLMENTKEY is in MsiHiddenProperties so it stays out of msiexec logs.
+  A profile's UpgradeCode must never change; bump Version for every release.
+  DefaultVersion matters: wixl leaves the File table's Version empty, and Windows
+  Installer then treats the files as unversioned. On an upgrade it costs them as
+  "already present, keep", then RemoveExistingProducts deletes the old ones, and
+  the PC is left with no exe (1.0.8-1.0.10). With a version, the newer file wins.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="$(var.ProductName)" Language="1033" Version="$(var.Version)"
+           Manufacturer="$(var.Manufacturer)" UpgradeCode="$(var.UpgradeCode)">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="$(var.ProductName)" Manufacturer="$(var.Manufacturer)" />
+    <Media Id="1" Cabinet="agent.cab" EmbedCab="yes" />
+
+    <Upgrade Id="$(var.UpgradeCode)">
+      <UpgradeVersion Minimum="0.0.0" Maximum="$(var.Version)" IncludeMinimum="yes" IncludeMaximum="no"
+                      Property="OLDERVERSIONFOUND" />
+      <UpgradeVersion Minimum="$(var.Version)" OnlyDetect="yes" Property="NEWERVERSIONFOUND" />
+    </Upgrade>
+    <Condition Message="A newer version of [ProductName] is already installed.">NOT NEWERVERSIONFOUND OR Installed</Condition>
+    <!-- The 32-bit package is for 32-bit Windows only (e.g. Windows 7). On 64-bit Windows its
+         settings would land in the 32-bit registry view, where the 64-bit agent never looks. -->
+    <Condition Message="This is the 32-bit installer. Use the 64-bit one on 64-bit Windows.">$(var.ArchCondition)</Condition>
+    <Property Id="MsiHiddenProperties" Value="ENROLLMENTKEY" />
+    <InstallExecuteSequence>
+      <RemoveExistingProducts After="InstallInitialize" />
+    </InstallExecuteSequence>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="$(var.ProgramFilesDir)">
+        <Directory Id="OrgDir" Name="$(var.OrgDir)">
+          <Directory Id="INSTALLDIR" Name="Helpdesk Agent">
+            <Component Id="AgentExe" Guid="$(var.ExeComponent)" Win64="$(var.Win64)">
+              <File Id="AgentExeFile" Name="$(var.ExeName).exe" Source="$(var.BinDir)/$(var.ExeName).exe" KeyPath="yes" DefaultVersion="$(var.Version).0" />
+              <ServiceInstall Id="AgentService" Name="$(var.ServiceName)" DisplayName="$(var.ProductName)"
+                              Description="Reports this PC's inventory to the helpdesk."
+                              Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" />
+              <ServiceControl Id="AgentServiceControl" Name="$(var.ServiceName)" Start="install" Stop="both"
+                              Remove="uninstall" Wait="yes" />
+            </Component>
+            <Component Id="AgentConfig" Guid="$(var.ConfigComponent)" Win64="$(var.Win64)">
+              <File Id="AgentExeConfigFile" Name="$(var.ExeName).exe.config" Source="$(var.BinDir)/$(var.ExeName).exe.config" KeyPath="yes" DefaultVersion="$(var.Version).0" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Component Id="SettingServerUrl" Guid="$(var.ServerUrlComponent)" Win64="$(var.Win64)" Permanent="yes">
+        <Condition>SERVERURL</Condition>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\$(var.OrgDir)\HelpdeskAgent" Name="ServerUrl"
+                       Type="string" Value="[SERVERURL]" KeyPath="yes" />
+      </Component>
+      <Component Id="SettingEnrollmentKey" Guid="$(var.EnrollKeyComponent)" Win64="$(var.Win64)" Permanent="yes">
+        <Condition>ENROLLMENTKEY</Condition>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\$(var.OrgDir)\HelpdeskAgent" Name="EnrollmentKey"
+                       Type="string" Value="[ENROLLMENTKEY]" KeyPath="yes" />
+      </Component>
+    </Directory>
+
+    <Feature Id="Main" Level="1">
+      <ComponentRef Id="AgentExe" />
+      <ComponentRef Id="AgentConfig" />
+      <ComponentRef Id="SettingServerUrl" />
+      <ComponentRef Id="SettingEnrollmentKey" />
+    </Feature>
+  </Product>
+</Wix>

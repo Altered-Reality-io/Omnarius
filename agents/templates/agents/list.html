@@ -1,0 +1,139 @@
+{% extends "base.html" %}{% load helpdesk humanize %}
+{% block title %}Agents · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1>Agents</h1><span class="sub">PCs reporting inventory</span>
+  </div>
+
+  {% if not enrollment_configured or not legacy_configured %}
+  <div class="card notice">
+    <svg class="i"><use href="#i-key"/></svg>
+    <div>
+      {% if not enrollment_configured %}<div><b>New agents can't enroll yet.</b> Make an enrollment key on {% if user.is_admin %}<a href="{% url 'site_settings' %}#agents">Admin → Settings, Agents</a>{% else %}Admin → Settings (ask an admin){% endif %}; it goes into the agent installer.</div>{% endif %}
+      {% if not legacy_configured %}<div><b>Spiceworks agents can't register.</b> Put Spiceworks' <code>remote_agent_key</code> on {% if user.is_admin %}<a href="{% url 'site_settings' %}#agents">Admin → Settings, Agents</a>{% else %}Admin → Settings{% endif %}.</div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if pending %}
+  <div class="section-title">Waiting for approval <span class="count-chip">{{ pending|length }}</span></div>
+  <div class="card" style="overflow-x:auto;margin-bottom:22px">
+    <table class="grid">
+      <thead><tr><th>PC</th><th>Serial</th><th>Model</th><th>From</th><th>Enrolled</th><th style="min-width:330px">Report into</th></tr></thead>
+      <tbody>
+      {% for a in pending %}
+        <tr>
+          <td class="strong"><div>{{ a.hostname|default:a.uid }}</div><div class="faint small">{{ a.get_kind_display }}{% if a.agent_version %} {{ a.agent_version }}{% endif %}</div></td>
+          <td class="mono">{{ a.serial_number|default:a.uid }}</td>
+          <td>{{ a.manufacturer }} {{ a.model }}</td>
+          <td class="mono">{{ a.last_ip|default:"—" }}</td>
+          <td style="white-space:nowrap" data-sort="{{ a.enrolled_at|date:'c' }}">{{ a.enrolled_at|naturaltime }}</td>
+          <td>
+            <form method="post" action="{% url 'agent_action' a.pk %}" class="approve-row">{% csrf_token %}
+              <select name="device">
+                {% if a.suggested %}<option value="{{ a.suggested.pk }}">{{ a.suggested.hostname }} (existing{% if a.suggested.serial_number %}, {{ a.suggested.serial_number }}{% endif %})</option>{% endif %}
+                <option value="new">New device</option>
+              </select>
+              {% if user.is_admin %}<button class="btn primary" name="action" value="approve">Approve</button>
+              <button class="btn ghost" name="action" value="reject">Reject</button>
+              {% if a.kind == "native" %}<button class="btn ghost" name="action" value="block" title="Reject it and refuse this PC's enrollments from now on" data-confirm="Reject and block {{ a.hostname|default:a.uid }}? It will be refused every time it tries to enroll, until you unblock it.">Reject &amp; block</button>{% endif %}
+              {% else %}<span class="faint small">waiting for an admin</span>{% endif %}
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="chips">
+    {% for key, f in filters.items %}<a class="chip {% if view == key %}on{% endif %}" href="?view={{ key }}">{{ f.0 }} <span>{{ f.1 }}</span></a>{% endfor %}
+  </div>
+  {% if view == "both" %}
+  <div class="card notice">
+    <svg class="i"><use href="#i-zap"/></svg>
+    <div style="flex:1">
+      <div>These PCs report through the helpdesk agent and still run the Spiceworks agent. <b>Uninstall</b> tells the
+        Spiceworks agent to remove itself at its next check-in; it shows as Uninstalled after an hour's silence, and
+        the PC's Software list drops it after its next scan. A PC is only listed once its helpdesk agent has
+        reported in the last 7 days.</div>
+      {% if agents and user.is_admin %}
+      <form method="post" action="{% url 'agents_uninstall_both' %}" style="margin-top:8px">{% csrf_token %}
+        {% for a in agents %}<input type="hidden" name="agent" value="{{ a.pk }}">{% endfor %}
+        <button class="btn primary" data-confirm="Tell all {{ agents|length }} of these PCs to uninstall the Spiceworks agent?">Uninstall Spiceworks on all {{ agents|length }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  <div class="card" style="overflow-x:auto">
+    <table class="grid">
+      <thead><tr><th>PC</th><th>Agent</th><th>Status</th><th>IP</th><th>Last check-in</th><th>Last scan</th><th></th></tr></thead>
+      <tbody>
+      {% for a in agents %}
+        <tr>
+          <td class="strong">{% if a.device %}<a href="{% url 'device' a.device.pk %}">{{ a.device.hostname }}</a>{% else %}{{ a.hostname|default:a.uid }}{% endif %}
+            {% if a.device and a.hostname and a.hostname|lower != a.device.hostname|lower %}<div class="faint small">reports as {{ a.hostname }}</div>{% endif %}</td>
+          <td><span class="tag">{% if a.kind == "spiceworks" %}Spiceworks{% else %}Helpdesk{% endif %}</span> <span class="faint small mono">{{ a.agent_version }}</span></td>
+          <td><span class="pill {% if a.status == 'approved' %}open{% elif a.status == 'retiring' %}waiting{% else %}closed{% endif %}">{{ a.get_status_display }}</span>
+            {% if a.scan_requested %}<span class="faint small">scan queued</span>{% endif %}
+            {% if a.status == "retiring" %}<div class="faint small">{% if a.uninstall_sent_at %}told {{ a.uninstall_sent_at|ago }}; done after an hour's silence{% else %}waiting for its next check-in{% endif %}</div>{% endif %}</td>
+          {# The PC's own address; the connection's source differs behind the VPN (it's the VPN server's). #}
+          <td class="mono">{% if a.device.ip_address %}{{ a.device.ip_address }}{% if a.last_ip and a.last_ip != a.device.ip_address %}<div class="faint small" title="The check-in arrived from this address (VPN or NAT)">via {{ a.last_ip }}</div>{% endif %}{% else %}{{ a.last_ip|default:"—" }}{% endif %}{% if a.address_changed_at %}<div class="small" style="color:var(--warn)" title="An old Spiceworks agent's reports carry no credential. A move to a new public address can be a laptop on another network, or someone else posting as this PC.">moved {{ a.address_changed_at|ago }}, was {{ a.previous_ip }}</div>{% endif %}</td>
+          <td style="white-space:nowrap" data-sort="{{ a.last_contact_at|date:'c' }}">{% if a.last_contact_at %}<span class="seen" title="{{ a.last_contact_at }}">{{ a.last_contact_at|ago }}</span>{% else %}<span class="faint">never</span>{% endif %}</td>
+          <td style="white-space:nowrap" data-sort="{{ a.last_report_at|date:'c' }}">{% if a.last_report_at %}{{ a.last_report_at|ago }}{% else %}<span class="faint">—</span>{% endif %}</td>
+          <td style="text-align:right;white-space:nowrap">
+            <form method="post" action="{% url 'agent_action' a.pk %}" class="row-actions">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              {% if a.status == "approved" %}
+                <button class="btn ghost" name="action" value="scan" title="Ask for a fresh scan at the next check-in">Scan now</button>
+                {% if not user.is_admin %}{% elif a.kind == "native" %}<button class="btn ghost" name="action" value="revoke" title="Cut it off now; if it enrolls again an admin has to approve it" data-confirm="Revoke this agent? It is cut off now; if it enrolls again it waits for approval.">Revoke</button>
+                <button class="btn ghost" name="action" value="block" title="Revoke it and refuse this PC's enrollments from now on" data-confirm="Revoke and block {{ a.hostname|default:a.uid }}? It is cut off now and refused every time it tries to enroll, until you unblock it. Removing the agent from the PC is up to whatever installed it.">Revoke &amp; block</button>{% endif %}
+                {% if a.kind == "spiceworks" and user.is_admin %}<button class="btn ghost" name="action" value="uninstall" data-confirm="Tell this PC to uninstall the Spiceworks agent?">Uninstall</button>{% endif %}
+              {% elif not user.is_admin %}
+              {% elif a.status == "rejected" %}
+                <button class="btn ghost" name="action" value="approve">Approve</button>
+                {% if a.kind == "native" and a.uid|upper not in blocked_uids %}<button class="btn ghost" name="action" value="block" title="Refuse this PC's enrollments from now on">Block</button>{% endif %}
+                <button class="btn ghost" name="action" value="delete">Delete</button>
+              {% elif a.status != "retiring" %}
+                {% if a.kind == "native" and a.status == "revoked" and a.uid|upper not in blocked_uids %}<button class="btn ghost" name="action" value="block" title="Refuse this PC's enrollments from now on">Block</button>{% endif %}
+                <button class="btn ghost" name="action" value="delete">Delete</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="empty"><svg class="i"><use href="#i-zap"/></svg><div>No agents here.</div></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if blocked %}
+  <div class="section-title" style="margin-top:22px">Blocked PCs <span class="count-chip">{{ blocked|length }}</span></div>
+  <div class="card" style="overflow-x:auto">
+    <table class="grid">
+      <thead><tr><th>PC</th><th>Serial</th><th>Hardware ID</th><th>Blocked</th><th>Refused since</th><th></th></tr></thead>
+      <tbody>
+      {% for b in blocked %}
+        <tr>
+          <td class="strong">{{ b.hostname|default:"—" }}</td>
+          <td class="mono">{{ b.serial_number|default:"—" }}</td>
+          <td class="mono small">{{ b.uid }}</td>
+          <td style="white-space:nowrap" data-sort="{{ b.blocked_at|date:'c' }}">{{ b.blocked_at|ago }}{% if b.blocked_by %} <span class="faint small">by {{ b.blocked_by.get_full_name|default:b.blocked_by.username }}</span>{% endif %}</td>
+          <td style="white-space:nowrap" data-sort="{{ b.attempts }}">{% if b.attempts %}{{ b.attempts }}× <span class="faint small">last {{ b.last_attempt_at|ago }}{% if b.last_ip %} from {{ b.last_ip }}{% endif %}</span>{% else %}<span class="faint">not tried</span>{% endif %}</td>
+          <td style="text-align:right">
+            {% if user.is_admin %}<form method="post" action="{% url 'agent_unblock' b.pk %}">{% csrf_token %}
+              <button class="btn ghost" data-confirm="Unblock {{ b.hostname|default:b.uid }}? Its next enrollment goes to the approval queue.">Unblock</button>
+            </form>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

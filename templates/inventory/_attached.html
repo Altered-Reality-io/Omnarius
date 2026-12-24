@@ -1,0 +1,38 @@
+{% load helpdesk %}
+<div class="section" id="attached">
+  {% if device.is_computer %}
+  <h2>Attached <span class="faint">monitors, dock and accessories that go with it{% if device.primary_user %} · they follow {{ device.primary_user }}{% endif %}</span></h2>
+  <div class="card attach-card">
+    {% if attached %}<div class="mini">
+      {% for d in attached %}<div class="dev"><a href="{% url 'device' d.pk %}"><svg class="i"><use href="#i-{{ d|devicon }}"/></svg><span class="t">{{ d.hostname }}</span><span class="faint" style="font-size:12px">{{ d.asset_type|default:"Unclassified" }}{% if d.model %} · {{ d.manufacturer }} {{ d.model }}{% endif %}{% if d.serial_number %} · <span class="mono">{{ d.serial_number }}</span>{% endif %}</span></a>
+        <form method="post" action="{% url 'device_detach' d.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'device' device.pk %}#attached"><button class="btn ghost" title="Detach; it stays with {{ d.primary_user|default:'nobody' }}">Detach</button></form></div>{% endfor %}
+    </div>{% elif not device.retired %}<p class="faint small" style="margin:0">Nothing attached yet.</p>{% endif %}
+    {% if attach_suggest %}<div class="dev-suggest">
+      <div class="faint small">{{ device.primary_user }}'s other equipment, not attached to anything</div>
+      <div class="mini">{% for d in attach_suggest %}{% include "inventory/_attach_row.html" %}{% endfor %}</div>
+    </div>{% endif %}
+    {% if not device.retired %}<div class="dev-search">
+      <input type="search" name="q" placeholder="Attach a monitor, dock...: name, serial, model, person" autocomplete="off"
+             hx-get="{% url 'attach_search' device.pk %}" hx-trigger="input changed delay:250ms" hx-target="next .dev-results">
+      <div class="mini dev-results"></div>
+    </div>{% endif %}
+  </div>
+  {% else %}
+  <h2>Attached to</h2>
+  <div class="card attach-card">
+    {% if device.attached_to %}{% with pc=device.attached_to %}<div class="mini"><div class="dev"><a href="{% url 'device' pc.pk %}"><svg class="i"><use href="#i-{{ pc|devicon }}"/></svg><span class="t">{{ pc.hostname }}</span><span class="faint" style="font-size:12px">{{ pc.asset_type|default:"" }}{% if pc.primary_user %} · {{ pc.primary_user }}{% endif %}</span></a>
+      <form method="post" action="{% url 'device_detach' device.pk %}">{% csrf_token %}<button class="btn ghost" title="Detach; it stays with {{ device.primary_user|default:'nobody' }}">Detach</button></form></div></div>
+      <p class="faint small" style="margin:6px 0 0">It goes wherever {{ pc.hostname }} goes: assigning that computer to someone brings this along.</p>{% endwith %}
+    {% else %}
+      <p class="faint small" style="margin:0">Not attached to a computer.{% if device.primary_user %} It stays with {{ device.primary_user }} on its own.{% endif %}</p>
+      {% if attach_suggest %}<div class="dev-suggest"><div class="faint small">{{ device.primary_user }}'s computers</div>
+        <div class="mini">{% for d in attach_suggest %}{% include "inventory/_attach_row.html" %}{% endfor %}</div></div>{% endif %}
+      {% if not device.retired %}<div class="dev-search">
+        <input type="search" name="q" placeholder="Attach to a computer: name, serial, person" autocomplete="off"
+               hx-get="{% url 'attach_search' device.pk %}" hx-trigger="input changed delay:250ms" hx-target="next .dev-results">
+        <div class="mini dev-results"></div>
+      </div>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

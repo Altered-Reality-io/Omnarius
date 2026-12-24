@@ -1,0 +1,9 @@
+{% load helpdesk %}<tr>
+      <td class="strong"><div class="hostcell"><span class="devicon"><svg class="i"><use href="#i-{{ item|devicon }}"/></svg></span>
+        <div><a href="{% url 'device' item.pk %}">{{ item.hostname }}</a><div class="faint" style="font-size:12px;font-weight:400">{{ item.asset_type }}{% if item.model %} · {{ item.manufacturer }} {{ item.model }}{% endif %}</div></div></div></td>
+      <td><a class="link" href="{% url 'person' item.primary_user_id %}">{{ item.primary_user }}</a></td>
+      <td>{% if pcs|length > 4 %}<form class="link-picks" method="post" action="{% url 'device_attach' item.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'suggested_links' %}">
+        <select name="other" aria-label="Computer">{% for pc in pcs %}<option value="{{ pc.pk }}">{{ pc.hostname }} · {{ pc.asset_type }}</option>{% endfor %}</select><button class="btn">Attach</button></form>
+      {% else %}<div class="link-picks">{% for pc in pcs %}<form method="post" action="{% url 'device_attach' item.pk %}">{% csrf_token %}<input type="hidden" name="other" value="{{ pc.pk }}"><input type="hidden" name="next" value="{% url 'suggested_links' %}">
+        <button class="btn{% if pcs|length == 1 %} primary{% endif %}" title="{{ pc.asset_type }} · {{ pc.model }}"><svg class="i"><use href="#i-{{ pc|devicon }}"/></svg>{{ pc.hostname }}</button></form>{% endfor %}</div>{% endif %}</td>
+    </tr>

@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}Assets · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1>Assets</h1><span class="sub">{{ total }} {% if status == "retired" %}retired{% elif status == "all" %}in total{% else %}in inventory{% endif %}</span>
+    <div class="spacer"></div>
+    <form class="search" hx-get="{% url 'devices' %}" hx-target="#device-results" hx-push-url="true"
+          hx-trigger="input changed delay:250ms from:find input, submit" data-no-submit>
+      <svg class="i"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ search }}" placeholder="Hostname, serial, user, model, IP..." data-search autocomplete="off">
+      <input type="hidden" name="type" value="{{ dtype }}">
+      <input type="hidden" name="status" value="{{ status }}">
+      <input type="hidden" name="life" value="{{ life }}">
+      <input type="hidden" name="site" value="{{ where }}">
+      <input type="hidden" name="sort" id="device-sort" value="{{ sort }}">
+      <kbd>/</kbd>
+    </form>
+    <button type="button" class="btn filters-btn" data-toggle-class="filters-open" aria-expanded="false"><svg class="i"><use href="#i-filter"/></svg>Filters{% if dtype or status or life or where %} <span class="count-badge">on</span>{% endif %}</button>
+    <span class="head-more phone-fold">
+    <a class="btn ghost" href="{% url 'device_import' %}" title="Add or update assets from a CSV or Excel file">Import</a>
+    <a class="btn ghost" href="{% url 'device_export' %}" data-keep-filters title="The list as filtered now, as CSV">Export</a>
+    <a class="btn" href="{% url 'coming_due' %}" title="Warranties and reminder dates coming up">Coming due{% if due_soon %} <span class="count-badge">{{ due_soon }}</span>{% endif %}</a>
+    <a class="btn" href="{% url 'suggested_links' %}" title="Monitors, docks and accessories to attach to their person's computer"><svg class="i"><use href="#i-branch"/></svg>Suggested links</a>
+    </span>
+    <a class="btn primary" href="{% url 'device_new' %}"><svg class="i"><use href="#i-plus"/></svg>New asset</a>
+  </div>
+  <div class="phone-fold">
+  <div class="chips">
+    <a class="chip {% if not dtype %}on{% endif %}" href="{% query type=None page=None %}">All <span>{{ total }}</span></a>
+    {% for t in types %}<a class="chip {% if dtype == t.pk|stringformat:'d' %}on{% endif %}" href="{% query type=t.pk page=None %}">{{ t.name }} <span>{{ t.n }}</span></a>{% endfor %}
+    {% if unclassified %}<a class="chip {% if dtype == 'none' %}on{% endif %}" href="{% query type='none' page=None %}">Unclassified <span>{{ unclassified }}</span></a>{% endif %}
+    <span class="spacer"></span>
+    <span class="seg-links">
+      <a class="chip {% if not status %}on{% endif %}" href="{% query status=None page=None %}">Active</a>
+      <a class="chip {% if status == 'retired' %}on{% endif %}" href="{% query status='retired' page=None %}">Retired <span>{{ retired_total }}</span></a>
+      <a class="chip {% if status == 'all' %}on{% endif %}" href="{% query status='all' page=None %}">Everything</a>
+    </span>
+  </div>
+  {% if statuses %}<div class="chips status-chips">
+    <a class="chip {% if not life %}on{% endif %}" href="{% query life=None page=None %}">Any status</a>
+    {% for st in statuses %}<a class="chip {% if life == st.pk|stringformat:'d' %}on{% endif %}" href="{% query life=st.pk page=None %}" title="{{ st.description }}"><span class="st-pill st-{{ st.color }}"><i></i></span>{{ st.name }} <span>{{ st.n }}</span></a>{% endfor %}
+    <a class="chip {% if life == 'none' %}on{% endif %}" href="{% query life='none' page=None %}">No status</a>
+  </div>{% endif %}
+  {% if sites %}<div class="chips status-chips">
+    <a class="chip {% if not where %}on{% endif %}" href="{% query site=None page=None %}">Any location</a>
+    {% for st in sites %}<a class="chip {% if where == st.pk|stringformat:'d' %}on{% endif %}" href="{% query site=st.pk page=None %}">{{ st.name }} <span>{{ st.n }}</span></a>{% endfor %}
+    {% if no_site %}<a class="chip {% if where == 'none' %}on{% endif %}" href="{% query site='none' page=None %}">Not set <span>{{ no_site }}</span></a>{% endif %}
+  </div>{% endif %}
+  </div>
+  <form id="bulk" class="bulk-bar" method="post" action="{% url 'device_bulk' %}" hidden>
+    {% csrf_token %}
+    <input type="hidden" name="back" value="{{ filters }}">
+    <input type="hidden" name="filters" value="{{ filters }}">
+    <input type="hidden" name="all_matching" value="">
+    <div class="bulk-count"><b data-bulk-count>0</b> selected <button type="button" class="btn ghost" data-bulk-all hidden></button><button type="button" class="btn ghost" data-bulk-clear>Clear</button></div>
+    <div class="bulk-actions">
+      <span class="bulk-pair"><select name="status" aria-label="Status"><option value="">Status…</option>{% for st in statuses %}<option value="{{ st.pk }}">{{ st.name }}</option>{% endfor %}<option value="none">No status</option></select><button class="btn" name="action" value="status">Set</button></span>
+      <span class="bulk-pair"><select name="site" aria-label="Location"><option value="">Location…</option>{% for st in sites %}<option value="{{ st.pk }}">{{ st.name }}</option>{% endfor %}<option value="none">Not set</option></select><button class="btn" name="action" value="site">Set</button></span>
+      <span class="bulk-pair"><input name="owner" list="people" placeholder="Give to (name or email)" autocomplete="off" aria-label="Give to"><button class="btn" name="action" value="assign">Give</button></span>
+      <span class="bulk-pair"><input name="note" placeholder="Note (e.g. firmware updated)" maxlength="5000" autocomplete="off" aria-label="Note"><button class="btn" name="action" value="note">Add note</button></span>
+      <button class="btn" name="action" value="export" title="These assets as CSV">Export</button>
+      <button class="btn" name="action" value="labels" title="QR labels to stick on them (up to 300)"><svg class="i"><use href="#i-printer"/></svg>Labels</button>
+      <button class="btn" name="action" value="ticket" title="One ticket with these assets linked (up to 50)"><svg class="i"><use href="#i-plus"/></svg>New ticket</button>
+      <button class="btn" name="action" value="recurring" title="A ticket that opens on a schedule for these assets"><svg class="i"><use href="#i-repeat"/></svg>Recurring ticket</button>
+      {% if status == "retired" %}<button class="btn" name="action" value="restore">Back in use</button>
+      {% else %}<span class="bulk-pair"><input name="retired_notes" placeholder="Retire note (optional)" maxlength="255" aria-label="Retire note"><button class="btn danger" name="action" value="retire" data-confirm="Retire {n}? Anything attached to them is let go.">Retire</button></span>{% endif %}
+    </div>
+    <datalist id="people">{% for p in people %}<option value="{{ p }} <{{ p.email }}>"></option>{% endfor %}</datalist>
+  </form>
+  <div id="device-results">{% include "inventory/_device_results.html" %}</div>
+</div>
+{% endblock %}

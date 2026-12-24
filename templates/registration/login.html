@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Omnarius</title>
+  <script src="{% static 'theme.js' %}"></script>
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'brand/favicon-32.png' %}" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="{% static 'brand/apple-touch-icon.png' %}">
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+</head>
+<body>
+{% include "_icons.html" %}
+<div class="login">
+  <form class="card" method="post">
+    {% csrf_token %}
+    <svg class="brand-logo brand-logo-lg" aria-hidden="true"><use href="#brand-mark"/></svg>
+    <h1>Sign in to Omnarius</h1>
+    <p>IT staff sign-in.</p>
+    {% if form.throttled %}<div class="err">Too many failed sign-ins. Wait 15 minutes and try again.</div>
+    {% elif form.errors %}<div class="err">That username and password didn't match.</div>{% endif %}
+    <div class="form-row"><label class="field" for="id_username">Username</label><input name="username" id="id_username" autofocus autocomplete="username" required></div>
+    <div class="form-row"><label class="field" for="id_password">Password</label><input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary">Sign in</button>
+  </form>
+</div>
+</body>
+</html>

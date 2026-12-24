@@ -1,0 +1,11 @@
+[Unit]
+Description=Helpdesk nightly backup
+After=docker.service
+
+[Service]
+Type=oneshot
+# Adjust if the compose folder lives elsewhere.
+WorkingDirectory=/srv/helpdesk
+Environment=BACKUP_DIR=/srv/helpdesk-backups
+# Environment=BACKUP_COPY_TO=/mnt/backupshare/helpdesk
+ExecStart=/srv/helpdesk/scripts/backup.sh

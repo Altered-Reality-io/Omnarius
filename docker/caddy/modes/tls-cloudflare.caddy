@@ -1,0 +1,5 @@
+tls {$HELPDESK_TLS} {
+	# Public resolvers: an internal DNS that answers for this name itself would hide the
+	# Cloudflare zone from the challenge check.
+	resolvers 1.1.1.1 1.0.0.1
+}

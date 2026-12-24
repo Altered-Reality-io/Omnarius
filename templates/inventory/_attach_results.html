@@ -1,0 +1,1 @@
+{% for d in found %}{% include "inventory/_attach_row.html" with show_person=True %}{% empty %}{% if searched %}<p class="faint small" style="margin:4px 0">{% if device.is_computer %}No matching accessory. Computers don't attach to each other.{% else %}No matching computer.{% endif %}</p>{% endif %}{% endfor %}

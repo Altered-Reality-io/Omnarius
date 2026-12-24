@@ -1,0 +1,6 @@
+{% if not lic.key %}<span class="faint">no key</span>
+{% elif refused %}<span class="faint small">You've seen {{ refused }} different keys today, the most allowed. The admins were told.</span>
+{% elif shown %}<span class="lic-key-shown" data-hide-after="60"><code class="lic-key">{{ lic.key }}</code>
+  <button type="button" class="btn sm" data-copy-text="{{ lic.key }}">Copy</button><span class="faint small rk-timer">hides in 60s</span></span>
+{% else %}<span class="lic-key-hidden"><code class="lic-key faint">{{ lic.masked_key }}</code>
+  <button type="button" class="btn sm" hx-post="{% url 'license_key' lic.pk %}" hx-target="closest .lic-key-box" hx-swap="innerHTML">Show</button></span>{% endif %}

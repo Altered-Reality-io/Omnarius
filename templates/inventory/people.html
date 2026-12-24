@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}People · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-head">
+    <h1>People</h1><span class="sub">{% if search %}{{ people|length }} found{% else %}{{ people|length }} with equipment{% endif %}</span>
+    <div class="spacer"></div>
+    <form class="search" method="get">
+      <svg class="i"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ search }}" placeholder="Anyone: name, email, department" data-search autocomplete="off">
+      <kbd>/</kbd>
+    </form>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table class="grid">
+      <thead><tr><th>Person</th><th>Department</th><th style="text-align:right">Computers</th><th style="text-align:right">Other equipment</th></tr></thead>
+      <tbody>
+      {% for p in people %}
+        <tr class="link" data-href="{% url 'person' p.pk %}">
+          <td class="strong"><div class="hostcell"><span class="av" style="--h:{{ p|hue }}">{{ p|initials }}</span>
+            <div><a href="{% url 'person' p.pk %}">{{ p }}</a><div class="faint" style="font-size:12px;font-weight:400">{{ p.email }}</div></div></div></td>
+          <td>{{ p.department|default:"" }}{% if p.title %}<div class="faint small">{{ p.title }}</div>{% endif %}</td>
+          <td style="text-align:right" class="mono">{{ p.n_computers|default:"—" }}</td>
+          <td style="text-align:right" class="mono">{{ p.n_items|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4"><div class="empty"><svg class="i"><use href="#i-user"/></svg><div>{% if search %}No one matches.{% else %}No one has equipment assigned yet.{% endif %}</div></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not search %}<p class="faint small" style="margin-top:10px">Only people with equipment are listed. Search finds everyone else.</p>{% endif %}
+</div>
+{% endblock %}

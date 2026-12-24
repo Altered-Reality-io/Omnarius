@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load helpdesk %}
+{% block title %}Suggested links · Omnarius{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="crumbs"><a href="{% url 'devices' %}"><svg class="i" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-back"/></svg> Assets</a></div>
+  <div class="page-head">
+    <h1>Suggested links</h1><span class="sub">{{ total }} accessor{{ total|pluralize:"y,ies" }} with a person but no computer</span>
+    <div class="spacer"></div>
+    {% if sure %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="all_sure">
+      <button class="btn primary" title="Each of these people has exactly one computer">Attach all {{ sure }} sure match{{ sure|pluralize:"es" }}</button></form>{% endif %}
+  </div>
+  <p class="faint small" style="margin:-6px 0 16px">Each monitor, dock or accessory here belongs to someone with a computer, but isn't attached to it. A <b>sure match</b> means that person has exactly one computer. Attaching never changes who has it; you can detach any time.</p>
+  {% if rows or shared %}
+  {% if rows %}<div class="card" style="overflow-x:auto"><table class="grid links">
+    <thead><tr><th>Item</th><th>Person</th><th>Attach to</th></tr></thead>
+    <tbody>{% for item, pcs in rows %}{% include "inventory/_link_row.html" %}{% endfor %}</tbody>
+  </table></div>{% endif %}
+  {% if shared %}<details class="card shared-links" style="margin-top:14px">
+    <summary>{{ shared|length }} held by an account with many computers <span class="faint">probably a shared IT login: backup drives, spares. Usually best left loose.</span></summary>
+    <div style="overflow-x:auto"><table class="grid links"><tbody>{% for item, pcs in shared %}{% include "inventory/_link_row.html" %}{% endfor %}</tbody></table></div>
+  </details>{% endif %}
+  {% else %}
+  <div class="card"><div class="empty"><svg class="i"><use href="#i-check"/></svg><div>Nothing to link: every accessory with a person is attached, or its person has no computer.</div></div></div>
+  {% endif %}
+</div>
+{% endblock %}

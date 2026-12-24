@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    .NET Framework 4.8: built into Windows 10/11 and installable on Server
+    2012 R2 and Windows 7, so the exe runs everywhere with no runtime to
+    deploy. Builds on Linux thanks to the reference-assemblies package.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <RootNamespace>Helpdesk.Agent</RootNamespace>
+    <Version>1.0.18</Version>
+    <!-- Identity: installer/build.sh passes these from profiles/<name>.env.
+         The defaults are for a plain `dotnet build`. -->
+    <AssemblyName Condition="'$(AssemblyName)' == ''">HelpdeskAgent</AssemblyName>
+    <Product Condition="'$(Product)' == ''">Helpdesk Agent</Product>
+    <Company Condition="'$(Company)' == ''">Helpdesk</Company>
+    <AgentService Condition="'$(AgentService)' == ''">HelpdeskAgent</AgentService>
+    <AgentOrgDir Condition="'$(AgentOrgDir)' == ''">Helpdesk</AgentOrgDir>
+    <!-- Run 64-bit on 64-bit Windows: the BitLocker/TPM WMI providers and the
+         real registry view are only there for 64-bit processes. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Read back at run time by Brand.cs. -->
+    <AssemblyMetadata Include="AgentService" Value="$(AgentService)" />
+    <AssemblyMetadata Include="AgentOrgDir" Value="$(AgentOrgDir)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="installer/**" />
+    <Compile Remove="bin/**" />
+  </ItemGroup>
+</Project>

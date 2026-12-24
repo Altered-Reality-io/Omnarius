@@ -1,0 +1,8 @@
+# Behind your own reverse proxy: trust X-Forwarded-For only from it (HELPDESK_TRUSTED_PROXIES:
+# its address(es), default every private range), read right to left, so the LAN-only check sees
+# the real client and a spoofed header can't fake one. Name the proxy exactly and LAN users
+# behind it keep their own addresses too.
+servers {
+	trusted_proxies static {$HELPDESK_TRUSTED_PROXIES}
+	trusted_proxies_strict
+}

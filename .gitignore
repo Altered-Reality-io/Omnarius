@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+media/
+staticfiles/
+*.db
+agent/bin/
+agent/obj/
+agent/dist/
+.env.dev
+.env.imap
+dev-tls/
+secrets/
+backups/
+deploy/certs/*
+!deploy/certs/.gitkeep
+*.sqlite3
+VERSION
+
+# Organisation agent profiles stay out of the repo (installer/build.sh /path/to/yours.env).
+agent/profiles/*.env
+!agent/profiles/omnarius.env
+.backup.lock
