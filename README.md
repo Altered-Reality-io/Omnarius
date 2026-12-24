@@ -4,7 +4,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
 A self-hosted helpdesk and asset inventory for a small IT team. It began as a replacement
-for on-prem Spiceworks, and it can bring your Spiceworks tickets, assets and agents across.
+for on-prem Spiceworks, and it can bring your old Spiceworks data (tickets, assets and agents across.).
 
 Django and Postgres, in one Docker Compose stack on one small VM.
 
