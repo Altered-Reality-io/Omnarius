@@ -1,3 +1,4 @@
+import os
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -59,7 +60,18 @@ class StatusTests(TestCase):
         self.assertContains(r, f"/commit/{A}")
         self.assertNotContains(r, "ver-banner")
         with mock.patch.object(version, "REPO", ""), mock.patch.object(version, "running", return_value=(A, "")):
-            self.assertEqual(version.status()["url"], "")  # no HELPDESK_REPO_URL: no link
+            self.assertEqual(version.status()["url"], "")  # HELPDESK_REPO_URL set blank: no link
+
+    def test_links_upstream_unless_told_otherwise(self):
+        import importlib
+        try:
+            with mock.patch.dict("os.environ", {}, clear=False):
+                os.environ.pop("HELPDESK_REPO_URL", None)
+                self.assertEqual(importlib.reload(version).REPO, version.UPSTREAM)
+            with mock.patch.dict("os.environ", {"HELPDESK_REPO_URL": "https://git.example.com/fork/"}):
+                self.assertEqual(importlib.reload(version).REPO, "https://git.example.com/fork")
+        finally:
+            importlib.reload(version)
 
     def test_pulled_but_not_rebuilt(self):
         r = self.page(A, fake_git(loose=B))

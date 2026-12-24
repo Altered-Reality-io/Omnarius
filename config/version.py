@@ -11,9 +11,11 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
 VERSION_FILE = BASE / "VERSION"
-# Where the commit in the sidebar links to (HELPDESK_REPO_URL, e.g. https://github.com/you/omnarius).
-# Blank: the commit is shown without a link.
-REPO = os.environ.get("HELPDESK_REPO_URL", "").rstrip("/")
+# Where the commit in the sidebar links to. Unset: the upstream repository, the source of an
+# unchanged install. A fork sets its own (HELPDESK_REPO_URL=https://github.com/you/omnarius);
+# set but blank, the commit is shown without a link.
+UPSTREAM = "https://github.com/Altered-Reality-io/Omnarius"
+REPO = os.environ.get("HELPDESK_REPO_URL", UPSTREAM).rstrip("/")
 
 
 def git_head(git_dir, ref=None):

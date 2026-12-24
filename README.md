@@ -1,5 +1,8 @@
 # Omnarius
 
+[![Tests](https://github.com/Altered-Reality-io/Omnarius/actions/workflows/tests.yml/badge.svg)](https://github.com/Altered-Reality-io/Omnarius/actions/workflows/tests.yml)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+
 A self-hosted helpdesk and asset inventory for a small IT team. It began as a replacement
 for on-prem Spiceworks, and it can bring your Spiceworks tickets, assets and agents across.
 
@@ -168,5 +171,5 @@ either version 3 of the License, or (at your option) any later version. See `LIC
 
 In short: you may use, change and self-host it, also commercially. If you give it to
 others, or let people use a changed version over a network, you must offer them the
-source of your version under the same license. Set `HELPDESK_REPO_URL` so the sidebar's
-version links to the source you run.
+source of your version under the same license. The version in the sidebar links to this
+repository; on a changed version, set `HELPDESK_REPO_URL` to where your source is.
