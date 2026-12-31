@@ -99,10 +99,14 @@ class TwoFactorTests(TestCase):
         self.assertEqual(self.client.get("/settings/").status_code, 200)
 
     def test_a_code_works_once(self):
-        self.enrol(self.admin)  # used the current code
-        self.client.logout()
-        self.sign_in(self.admin)
-        self.assertContains(self.client.post(reverse("login_code"), {"code": now_code(self.admin)}), "That code didn")
+        # Hold the clock still: crossing into the next 30-second step mid-test would make
+        # now_code() a new, valid code, and the second sign-in would rightly work.
+        with mock.patch("time.time", return_value=time.time()):
+            self.enrol(self.admin)  # used the current code
+            self.client.logout()
+            self.sign_in(self.admin)
+            self.assertContains(self.client.post(reverse("login_code"), {"code": now_code(self.admin)}),
+                                "That code didn")
 
     def test_recovery_code_works_once(self):
         codes = self.enrol(self.admin)
